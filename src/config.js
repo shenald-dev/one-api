@@ -18,6 +18,18 @@ const config = {
   // Rate Limiting
   rateLimitRPM: parseInt(process.env.RATE_LIMIT_RPM || '0', 10), // 0 = disabled
 
+  // Guardrails
+  guardrailsAction: process.env.GUARDRAILS_ACTION || 'redact',
+
+  // v4.0.0 Adaptive Routing, Hedging, Cascade, Streaming & Governance
+  adaptiveRoutingEnabled: process.env.ADAPTIVE_ROUTING_ENABLED !== 'false',
+  hedgeEnabled: process.env.HEDGE_ENABLED === 'true',
+  hedgeDelayMs: Number(process.env.HEDGE_DELAY_MS) || 350,
+  hedgeBudgetRatio: Number(process.env.HEDGE_BUDGET_RATIO) || 0.10,
+  cascadeEnabled: process.env.CASCADE_ENABLED !== 'false',
+  streamTimeoutMs: Number(process.env.STREAM_TIMEOUT_MS) || 60000,
+  loopBreakerThreshold: Number(process.env.LOOP_BREAKER_THRESHOLD) || 6,
+
   // In-Memory Response Caching
   cache: {
     enabled: process.env.CACHE_ENABLED === 'true',

@@ -1,6 +1,7 @@
 // Model Context Protocol (MCP) Server for one-api
-// Implements standard JSON-RPC 2.0 MCP protocol over Stdio and HTTP/SSE transports
+// Implements standard JSON-RPC 2.0 MCP protocol (2025-11-25 & 2024-11-05) over Stdio and Streamable HTTP/SSE transports
 
+const crypto = require('crypto');
 const readline = require('readline');
 const registry = require('../providers');
 const aliasRegistry = require('../engine/aliases');
@@ -8,12 +9,17 @@ const guardrails = require('../engine/guardrails');
 const { calculateCost } = require('../engine/cost');
 const metrics = require('../middleware/metrics');
 const { flightRecorder } = require('../engine/flight-recorder');
+const pkg = require('../../package.json');
 
-const PROTOCOL_VERSION = '2024-11-05';
+const PROTOCOL_VERSION = '2025-11-25';
+const SUPPORTED_PROTOCOL_VERSIONS = ['2025-11-25', '2024-11-05'];
 const SERVER_INFO = {
   name: 'one-api-mcp',
-  version: '3.0.0'
+  version: pkg.version || '3.0.0'
 };
+
+const DEFAULT_TASK_TTL_MS = 300000;
+const TERMINAL_TASK_STATES = new Set(['completed', 'failed', 'cancelled']);
 
 const TOOLS = [
   {
@@ -24,7 +30,7 @@ const TOOLS = [
       properties: {
         model: {
           type: 'string',
-          description: 'Model name or alias (e.g. gpt-4o, claude-3-5-sonnet, fast, smart, reasoning, code)'
+          description: 'Model name or alias (e.g. gpt-4o, claude-3-5-sonnet, fast, smart, reasoning, code, auto)'
         },
         messages: {
           type: 'array',
@@ -149,6 +155,146 @@ const PROMPTS = [
 class MCPServer {
   constructor(options = {}) {
     this.options = options;
+    this.maxTasks = Math.max(10, parseInt(options.maxTasks || '1000', 10) || 1000);
+    this.tasks = new Map();
+  }
+
+  _evictExpiredOrOldestTask() {
+    const now = Date.now();
+    for (const [id, task] of this.tasks.entries()) {
+      if (TERMINAL_TASK_STATES.has(task.status) && task._expiresAt <= now) {
+        this.tasks.delete(id);
+      }
+    }
+
+    if (this.tasks.size < this.maxTasks) return;
+
+    // Prefer evicting the oldest terminal task
+    for (const [id, task] of this.tasks.entries()) {
+      if (TERMINAL_TASK_STATES.has(task.status)) {
+        this.tasks.delete(id);
+        return;
+      }
+    }
+
+    // Fallback: evict oldest entry
+    const oldestKey = this.tasks.keys().next().value;
+    if (oldestKey !== undefined) {
+      this.tasks.delete(oldestKey);
+    }
+  }
+
+  _toPublicTask(task) {
+    return {
+      taskId: task.taskId,
+      status: task.status,
+      statusMessage: task.statusMessage,
+      createdAt: task.createdAt,
+      lastUpdatedAt: task.lastUpdatedAt,
+      ttl: task.ttl,
+      pollInterval: task.pollInterval
+    };
+  }
+
+  _createAsyncTask(name, args, taskConfig = {}) {
+    this._evictExpiredOrOldestTask();
+
+    const taskId = `task_${crypto.randomBytes(12).toString('hex')}`;
+    const ttl = typeof taskConfig.ttl === 'number' && taskConfig.ttl > 0
+      ? Math.min(taskConfig.ttl, 3600000)
+      : DEFAULT_TASK_TTL_MS;
+    const nowIso = new Date().toISOString();
+    const abortController = new AbortController();
+
+    let resolveTask;
+    const promise = new Promise((resolve) => {
+      resolveTask = resolve;
+    });
+
+    const task = {
+      taskId,
+      toolName: name,
+      status: 'working',
+      statusMessage: `Executing tool ${name}`,
+      createdAt: nowIso,
+      lastUpdatedAt: nowIso,
+      ttl,
+      pollInterval: 100,
+      _expiresAt: Date.now() + ttl,
+      _abortController: abortController,
+      _promise: promise,
+      _resolve: resolveTask,
+      _result: null
+    };
+
+    this.tasks.set(taskId, task);
+
+    // Execute asynchronously without blocking the JSON-RPC response
+    Promise.resolve()
+      .then(() => this.executeTool(name, args, { signal: abortController.signal }))
+      .then((callResult) => {
+        if (task.status === 'cancelled') return;
+        task.status = 'completed';
+        task.statusMessage = 'Completed';
+        task.lastUpdatedAt = new Date().toISOString();
+        task._expiresAt = Date.now() + task.ttl;
+        task._result = {
+          content: [
+            {
+              type: 'text',
+              text: typeof callResult === 'string' ? callResult : JSON.stringify(callResult, null, 2)
+            }
+          ],
+          isError: false
+        };
+        task._resolve(task._result);
+      })
+      .catch((toolErr) => {
+        if (task.status === 'cancelled') return;
+        task.status = 'failed';
+        task.statusMessage = toolErr.message || 'Tool execution failed';
+        task.lastUpdatedAt = new Date().toISOString();
+        task._expiresAt = Date.now() + task.ttl;
+        task._result = {
+          content: [
+            {
+              type: 'text',
+              text: `Tool execution failed: ${toolErr.message}`
+            }
+          ],
+          isError: true
+        };
+        task._resolve(task._result);
+      });
+
+    return task;
+  }
+
+  _getAllRegisteredModels() {
+    const rawModels = typeof registry.listAllModels === 'function'
+      ? registry.listAllModels()
+      : registry.getUnifiedModelsList();
+    const aliasList = typeof aliasRegistry.list === 'function'
+      ? aliasRegistry.list()
+      : aliasRegistry.getAll();
+    const aliasIds = new Set(aliasList.map((a) => String(a.id || '').toLowerCase()));
+
+    const models = [];
+    const seen = new Set();
+    for (const entry of rawModels) {
+      const modelId = typeof entry === 'string' ? entry : entry?.id;
+      if (!modelId || seen.has(modelId)) continue;
+      if (entry?.is_alias || aliasIds.has(modelId.toLowerCase())) continue;
+      seen.add(modelId);
+      models.push(modelId);
+    }
+
+    return {
+      models,
+      aliases: aliasRegistry.getAllAliases(),
+      aliasDetails: aliasList,
+      activeProviders: registry.getActiveProviders()
+    };
   }
 
   async handleMessage(msg) {
@@ -160,7 +306,7 @@ class MCPServer {
 
     // Handle notifications (no id)
     if (id === undefined || id === null) {
-      if (method === 'notifications/initialized') {
+      if (method === 'notifications/initialized' || method === 'notifications/cancelled') {
         return null;
       }
       return null;
@@ -169,17 +315,34 @@ class MCPServer {
     try {
       switch (method) {
         case 'initialize': {
+          const requestedVersion = params?.protocolVersion;
+          const negotiatedVersion = SUPPORTED_PROTOCOL_VERSIONS.includes(requestedVersion)
+            ? requestedVersion
+            : PROTOCOL_VERSION;
+
           return {
             jsonrpc: '2.0',
             id,
             result: {
-              protocolVersion: PROTOCOL_VERSION,
+              protocolVersion: negotiatedVersion,
               capabilities: {
                 tools: { listChanged: false },
                 resources: { subscribe: false, listChanged: false },
-                prompts: { listChanged: false }
+                prompts: { listChanged: false },
+                tasks: {
+                  list: {},
+                  cancel: {},
+                  requests: {
+                    tools: {
+                      call: {}
+                    }
+                  }
+                }
               },
-              serverInfo: SERVER_INFO
+              serverInfo: {
+                ...SERVER_INFO,
+                version: pkg.version || SERVER_INFO.version
+              }
             }
           };
         }
@@ -197,6 +360,26 @@ class MCPServer {
         }
 
         case 'tools/call': {
+          const taskRequested = params?.task || params?._meta?.task || params?._meta?.async;
+          if (taskRequested) {
+            if (!params?.name) {
+              return {
+                jsonrpc: '2.0',
+                id,
+                error: { code: -32602, message: 'Invalid params: tool name is required' }
+              };
+            }
+            const taskConfig = typeof taskRequested === 'object' ? taskRequested : {};
+            const task = this._createAsyncTask(params.name, params.arguments || {}, taskConfig);
+            return {
+              jsonrpc: '2.0',
+              id,
+              result: {
+                task: this._toPublicTask(task)
+              }
+            };
+          }
+
           try {
             const callResult = await this.executeTool(params?.name, params?.arguments || {});
             return {
@@ -227,6 +410,107 @@ class MCPServer {
               }
             };
           }
+        }
+
+        case 'tasks/get': {
+          const taskId = params?.taskId;
+          if (!taskId || !this.tasks.has(taskId)) {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: `Task not found: ${taskId || 'missing taskId'}` }
+            };
+          }
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: this._toPublicTask(this.tasks.get(taskId))
+          };
+        }
+
+        case 'tasks/result': {
+          const taskId = params?.taskId;
+          if (!taskId || !this.tasks.has(taskId)) {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: `Task not found: ${taskId || 'missing taskId'}` }
+            };
+          }
+
+          const task = this.tasks.get(taskId);
+          if (task.status === 'working') {
+            await task._promise;
+          }
+
+          if (task.status === 'cancelled') {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32000, message: `Task was cancelled: ${taskId}` }
+            };
+          }
+
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: {
+              ...task._result,
+              _meta: {
+                'io.modelcontextprotocol/related-task': { taskId }
+              }
+            }
+          };
+        }
+
+        case 'tasks/cancel': {
+          const taskId = params?.taskId;
+          if (!taskId || !this.tasks.has(taskId)) {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: `Task not found: ${taskId || 'missing taskId'}` }
+            };
+          }
+
+          const task = this.tasks.get(taskId);
+          if (TERMINAL_TASK_STATES.has(task.status)) {
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: `Cannot cancel task in terminal status: ${task.status}` }
+            };
+          }
+
+          task.status = 'cancelled';
+          task.statusMessage = 'Cancelled by client';
+          task.lastUpdatedAt = new Date().toISOString();
+          task._expiresAt = Date.now() + task.ttl;
+          task._abortController.abort();
+          task._resolve(null);
+
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: this._toPublicTask(task)
+          };
+        }
+
+        case 'tasks/list': {
+          const allTasks = Array.from(this.tasks.values()).reverse().map((t) => this._toPublicTask(t));
+          const limit = Math.min(100, Math.max(1, parseInt(params?.limit || '50', 10) || 50));
+          const offset = Math.max(0, parseInt(params?.cursor || '0', 10) || 0);
+          const slice = allTasks.slice(offset, offset + limit);
+          const nextOffset = offset + slice.length;
+          const result = { tasks: slice };
+          if (nextOffset < allTasks.length) {
+            result.nextCursor = String(nextOffset);
+          }
+          return {
+            jsonrpc: '2.0',
+            id,
+            result
+          };
         }
 
         case 'resources/list': {
@@ -294,7 +578,7 @@ class MCPServer {
     }
   }
 
-  async executeTool(name, args) {
+  async executeTool(name, args, meta = {}) {
     switch (name) {
       case 'oneapi_chat_completion': {
         const { model, messages, temperature, max_tokens } = args;
@@ -302,53 +586,150 @@ class MCPServer {
           throw new Error('Missing required arguments: model and messages array');
         }
 
-        // Apply guardrails
+        const startTime = Date.now();
+        const traceId = flightRecorder.generateTraceId();
+        const spanId = flightRecorder.generateSpanId();
+        const traceparent = flightRecorder.formatTraceparent(traceId, spanId);
+
+        const gStart = Date.now();
         const { messages: sanitized, violations } = guardrails.processMessages(messages);
+        const guardrailsMs = Math.max(0, Date.now() - gStart);
+
         const resolvedModel = aliasRegistry.resolve(model);
         const provider = registry.resolveProvider(resolvedModel);
 
-        const result = await provider.complete({
-          model: resolvedModel,
-          messages: sanitized,
-          temperature,
-          max_tokens,
-          id: `mcp-${Date.now()}`
-        });
+        try {
+          const uStart = Date.now();
+          const completeParams = {
+            model: resolvedModel,
+            messages: sanitized,
+            temperature,
+            max_tokens,
+            id: `mcp-${Date.now()}`
+          };
+          if (meta.signal) {
+            completeParams.signal = meta.signal;
+          }
 
-        const promptTok = result.usage?.prompt_tokens || 0;
-        const compTok = result.usage?.completion_tokens || 0;
-        const cost = calculateCost(resolvedModel, promptTok, compTok);
+          const result = await provider.complete(completeParams);
+          const upstreamMs = Math.max(0, Date.now() - uStart);
 
-        return {
-          model: resolvedModel,
-          completion: result.choices?.[0]?.message?.content || '',
-          tool_calls: result.choices?.[0]?.message?.tool_calls || null,
-          usage: result.usage,
-          cost_usd: cost.totalCost,
-          guardrail_violations: violations
-        };
+          let completionText = result.choices?.[0]?.message?.content || '';
+          let allViolations = [...violations];
+          if (guardrails.enabled && typeof completionText === 'string' && completionText.length > 0) {
+            const scan = guardrails.scanText(completionText);
+            if (scan.violations.length > 0) {
+              completionText = scan.text;
+              allViolations = [...new Set([...allViolations, ...scan.violations])];
+            }
+          }
+
+          const promptTok = result.usage?.prompt_tokens || 0;
+          const compTok = result.usage?.completion_tokens || 0;
+          const cachedTok = result.usage?.prompt_tokens_details?.cached_tokens || 0;
+          const cost = calculateCost(resolvedModel, promptTok, compTok, cachedTok);
+          const totalMs = Math.max(0, Date.now() - startTime);
+
+          flightRecorder.record({
+            id: `mcp_${traceId.slice(0, 8)}_${Date.now()}`,
+            trace_id: traceId,
+            span_id: spanId,
+            traceparent,
+            timestamp: startTime,
+            method: 'MCP',
+            path: 'mcp://tools/oneapi_chat_completion',
+            source: 'mcp',
+            status: 200,
+            model,
+            resolved_model: resolvedModel,
+            provider: provider.name,
+            cached: false,
+            cache_type: 'NONE',
+            guardrail_violated: allViolations.length > 0,
+            guardrail_violations: allViolations,
+            spans: {
+              guardrails_ms: guardrailsMs,
+              upstream_ms: upstreamMs,
+              total_ms: totalMs
+            },
+            tokens: {
+              prompt_tokens: promptTok,
+              completion_tokens: compTok,
+              cache_read_tokens: cachedTok,
+              total_tokens: promptTok + compTok,
+              cost_usd: cost.totalCost
+            },
+            requestSnapshot: {
+              model,
+              messages: sanitized,
+              temperature,
+              max_tokens,
+              stream: false
+            },
+            response_preview: completionText
+          });
+
+          return {
+            trace_id: traceId,
+            model: resolvedModel,
+            completion: completionText,
+            tool_calls: result.choices?.[0]?.message?.tool_calls || null,
+            usage: result.usage,
+            cost_usd: cost.totalCost,
+            guardrail_violations: allViolations
+          };
+        } catch (err) {
+          const totalMs = Math.max(0, Date.now() - startTime);
+          flightRecorder.record({
+            id: `mcp_${traceId.slice(0, 8)}_${Date.now()}`,
+            trace_id: traceId,
+            span_id: spanId,
+            traceparent,
+            timestamp: startTime,
+            method: 'MCP',
+            path: 'mcp://tools/oneapi_chat_completion',
+            source: 'mcp',
+            status: err.status || 500,
+            model,
+            resolved_model: resolvedModel,
+            provider: provider.name,
+            guardrail_violated: violations.length > 0,
+            guardrail_violations: violations,
+            spans: {
+              guardrails_ms: guardrailsMs,
+              total_ms: totalMs
+            },
+            requestSnapshot: {
+              model,
+              messages: sanitized,
+              temperature,
+              max_tokens,
+              stream: false
+            },
+            error: {
+              code: err.code || 'MCP_COMPLETION_ERROR',
+              message: err.message,
+              status: err.status || 500
+            }
+          });
+          throw err;
+        }
       }
 
       case 'oneapi_list_models': {
-        const active = registry.getActiveProviders();
-        const aliases = aliasRegistry.getAllAliases();
-        let models = [
-          'gpt-4o', 'gpt-4o-mini', 'o1', 'o3',
-          'claude-3-5-sonnet', 'claude-3-5-haiku', 'claude-3-opus',
-          'gemini-1.5-pro', 'gemini-1.5-flash', 'gemini-2.0-flash',
-          'deepseek-chat', 'deepseek-reasoner',
-          'llama-3.3-70b-versatile', 'mistral-large-latest'
-        ];
+        const catalog = this._getAllRegisteredModels();
+        let models = catalog.models;
 
         if (args.filter) {
-          const filterLower = args.filter.toLowerCase();
+          const filterLower = String(args.filter).toLowerCase();
           models = models.filter((m) => m.toLowerCase().includes(filterLower));
         }
 
         return {
           models,
-          aliases,
-          active_providers: active
+          aliases: catalog.aliases,
+          alias_details: catalog.aliasDetails,
+          active_providers: catalog.activeProviders
         };
       }
 
@@ -374,7 +755,7 @@ class MCPServer {
 
       case 'oneapi_inspect_gateway': {
         return {
-          version: '3.0.0',
+          version: pkg.version || SERVER_INFO.version,
           uptime_seconds: Math.trunc(process.uptime()),
           active_providers: registry.getActiveProviders(),
           circuit_breakers: registry.getCircuitBreakerStatus(),
@@ -395,11 +776,14 @@ class MCPServer {
 
   async readResource(uri) {
     switch (uri) {
-      case 'oneapi://models':
+      case 'oneapi://models': {
+        const catalog = this._getAllRegisteredModels();
         return {
-          aliases: aliasRegistry.getAllAliases(),
-          active_providers: registry.getActiveProviders()
+          models: catalog.models,
+          aliases: catalog.aliases,
+          active_providers: catalog.activeProviders
         };
+      }
       case 'oneapi://metrics':
         return metrics.getSnapshot();
       case 'oneapi://circuits':
@@ -478,7 +862,6 @@ class MCPServer {
       }
     });
 
-    // Handle close
     rl.on('close', () => {
       process.exit(0);
     });
@@ -492,5 +875,7 @@ module.exports = {
   mcpServer,
   TOOLS,
   RESOURCES,
-  PROMPTS
+  PROMPTS,
+  PROTOCOL_VERSION,
+  SUPPORTED_PROTOCOL_VERSIONS
 };

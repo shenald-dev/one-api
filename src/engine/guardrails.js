@@ -68,6 +68,48 @@ const INJECTION_PATTERNS = [
   }
 ];
 
+const PARTIAL_SECRET_TAIL_REGEX = /(?:^|[^a-zA-Z0-9_-])((?:sk|ghp|gho|github_pat|hf)[a-zA-Z0-9_-]*|(?:AIz|AIza|AK|AKI|AKIA)[0-9A-Za-z_-]*|(?:ey|eyJ)[a-zA-Z0-9_.-]*)$/;
+const PARTIAL_PEM_TAIL_REGEX = /(?:^|\s)(-{2,5}(?:B(?:E(?:G(?:I(?:N(?:\s+[A-Z ]*-*)?)?)?)?)?)?)$/;
+const PARTIAL_NUM_TAIL_REGEX = /(?:^|[^0-9])(\d{3}-\d{0,2}|\d{3}-\d{2}-\d{0,3}|(?:4\d{5,15}|5[1-5]\d{4,14}|3[47]\d{4,13}|3(?:0[0-5]|[68]\d)\d{3,12}|6(?:011|5\d{2})\d{2,12}))$/;
+
+function findTailRiskStart(text, overlapChars, maxPemBufferChars) {
+  const beginIdx = text.lastIndexOf('-----BEGIN ');
+  if (beginIdx !== -1) {
+    const afterBegin = text.slice(beginIdx);
+    if (!/-----END (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/.test(afterBegin)) {
+      if (afterBegin.length <= maxPemBufferChars) {
+        return beginIdx;
+      }
+      return text.length - overlapChars;
+    }
+  }
+
+  const windowStart = Math.max(0, text.length - overlapChars);
+  const tail = text.slice(windowStart);
+
+  let minHoldIdx = text.length;
+
+  const secretMatch = PARTIAL_SECRET_TAIL_REGEX.exec(tail);
+  if (secretMatch && secretMatch[1]) {
+    const idx = windowStart + secretMatch.index + (secretMatch[0].length - secretMatch[1].length);
+    if (idx < minHoldIdx) minHoldIdx = idx;
+  }
+
+  const pemMatch = PARTIAL_PEM_TAIL_REGEX.exec(tail);
+  if (pemMatch && pemMatch[1]) {
+    const idx = windowStart + pemMatch.index + (pemMatch[0].length - pemMatch[1].length);
+    if (idx < minHoldIdx) minHoldIdx = idx;
+  }
+
+  const numMatch = PARTIAL_NUM_TAIL_REGEX.exec(tail);
+  if (numMatch && numMatch[1]) {
+    const idx = windowStart + numMatch.index + (numMatch[0].length - numMatch[1].length);
+    if (idx < minHoldIdx) minHoldIdx = idx;
+  }
+
+  return minHoldIdx;
+}
+
 class Guardrails {
   constructor(options = {}) {
     this.enabled = options.enabled || process.env.GUARDRAILS_ENABLED === 'true';
@@ -156,10 +198,13 @@ class Guardrails {
     return { messages: sanitizedMessages, violations: allViolations };
   }
 
-  createStreamGuardrail() {
-    const handler = (chunkText) => {
-      if (typeof chunkText !== 'string') return chunkText;
-      let safeText = chunkText;
+  createStreamGuardrail(options = {}) {
+    const overlapChars = options.overlapChars ?? 128;
+    const maxPemBufferChars = options.maxPemBufferChars ?? 4096;
+    let buffer = '';
+
+    const redactText = (input) => {
+      let safeText = input;
       for (const pat of SENSITIVE_PATTERNS) {
         pat.regex.lastIndex = 0;
         if (pat.regex.test(safeText)) {
@@ -171,11 +216,47 @@ class Guardrails {
       }
       return safeText;
     };
+
+    const handler = (chunkText) => {
+      if (typeof chunkText !== 'string') return chunkText;
+      if (chunkText.length === 0) return '';
+
+      const combined = redactText(buffer + chunkText);
+      const holdStart = findTailRiskStart(combined, overlapChars, maxPemBufferChars);
+
+      if (holdStart < combined.length) {
+        const emit = combined.slice(0, holdStart);
+        buffer = combined.slice(holdStart);
+        if (buffer.length > maxPemBufferChars) {
+          const excess = buffer.length - overlapChars;
+          const flushed = buffer.slice(0, excess);
+          buffer = buffer.slice(excess);
+          return emit + flushed;
+        }
+        return emit;
+      }
+
+      buffer = '';
+      return combined;
+    };
+
     handler.violations = [];
+    handler.processChunk = handler;
+    handler.flush = () => {
+      if (!buffer) return '';
+      const safeTail = redactText(buffer);
+      buffer = '';
+      return safeTail;
+    };
+
     return handler;
   }
 }
 
 const guardrailsInstance = new Guardrails();
+guardrailsInstance.Guardrails = Guardrails;
+guardrailsInstance.guardrails = guardrailsInstance;
+guardrailsInstance.scanText = guardrailsInstance.scanText.bind(guardrailsInstance);
+guardrailsInstance.createStreamGuardrail = guardrailsInstance.createStreamGuardrail.bind(guardrailsInstance);
 
 module.exports = guardrailsInstance;

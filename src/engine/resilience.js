@@ -52,10 +52,15 @@ class CircuitBreaker {
 
   recordFailure(providerName, error) {
     const circuit = this.getCircuit(providerName);
-    const status = error.status || error.statusCode || 500;
+    const status = error?.status || error?.statusCode || 500;
 
     // Only trip on server errors (5xx) or network timeouts, not client 4xx (except 429)
-    const isServerOrNetwork = status >= 500 || status === 429 || error.code === 'ECONNRESET' || error.name === 'AbortError';
+    const isServerOrNetwork =
+      status >= 500 ||
+      status === 429 ||
+      error?.code === 'ECONNRESET' ||
+      error?.code === 'ETIMEDOUT' ||
+      error?.name === 'AbortError';
     if (!isServerOrNetwork) return;
 
     circuit.failures++;
@@ -88,11 +93,38 @@ class CircuitBreaker {
   }
 }
 
+function createAbortError(reason) {
+  const err = new Error(reason instanceof Error ? reason.message : (reason || 'Operation aborted'));
+  err.name = 'AbortError';
+  err.code = 'ABORT_ERR';
+  if (reason !== undefined) err.cause = reason;
+  return err;
+}
+
 /**
- * Exponential backoff with full jitter
+ * AbortSignal-aware sleep helper
  */
-async function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+async function sleep(ms, signal = null) {
+  if (signal?.aborted) {
+    throw createAbortError(signal.reason);
+  }
+  return new Promise((resolve, reject) => {
+    let onAbort = null;
+    const timer = setTimeout(() => {
+      if (signal && onAbort) {
+        signal.removeEventListener('abort', onAbort);
+      }
+      resolve();
+    }, ms);
+
+    if (signal) {
+      onAbort = () => {
+        clearTimeout(timer);
+        reject(createAbortError(signal.reason));
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+  });
 }
 
 async function retryWithBackoff(fn, options = {}) {
@@ -100,15 +132,30 @@ async function retryWithBackoff(fn, options = {}) {
   const baseDelayMs = options.baseDelayMs ?? 200;
   const maxDelayMs = options.maxDelayMs ?? 2000;
   const retryableStatuses = new Set(options.retryableStatuses || [429, 500, 502, 503, 504]);
+  const signal = options.signal || null;
+  const onRetry = typeof options.onRetry === 'function' ? options.onRetry : null;
 
   let lastError;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (signal?.aborted) {
+      throw createAbortError(signal.reason);
+    }
+
     try {
-      return await fn(attempt);
+      return await fn(attempt, signal);
     } catch (err) {
       lastError = err;
-      const status = err.status || err.statusCode || 500;
-      const isRetryable = retryableStatuses.has(status) || err.code === 'ECONNRESET' || err.code === 'ETIMEDOUT';
+
+      // Never retry explicit aborts
+      if (signal?.aborted || err?.name === 'AbortError' || err?.code === 'ABORT_ERR') {
+        throw err;
+      }
+
+      const status = err?.status || err?.statusCode || 500;
+      const isRetryable =
+        retryableStatuses.has(status) ||
+        err?.code === 'ECONNRESET' ||
+        err?.code === 'ETIMEDOUT';
 
       if (!isRetryable || attempt === maxRetries) {
         throw err;
@@ -117,30 +164,98 @@ async function retryWithBackoff(fn, options = {}) {
       // Calculate jittered exponential backoff: min(maxDelay, baseDelay * 2^attempt) * random(0.5, 1.5)
       const exponential = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, attempt));
       const jittered = Math.round(exponential * (0.5 + Math.random()));
-      await sleep(jittered);
+
+      if (onRetry) {
+        await onRetry({ attempt: attempt + 1, error: err, delayMs: jittered }, err, jittered);
+      }
+
+      await sleep(jittered, signal);
     }
   }
   throw lastError;
 }
 
-// Built-in Default Fallback Matrix
+// Built-in Default Fallback Matrix (backward-compatible legacy + 2025/2026 models)
 const DEFAULT_FALLBACKS = {
-  // Claude 3.5 Sonnet -> GPT-4o -> Gemini 1.5 Pro
-  'claude-3-5-sonnet-20241022': ['gpt-4o', 'gemini-1.5-pro'],
-  'claude-3-5-haiku-20241022': ['gpt-4o-mini', 'gemini-1.5-flash'],
-  // GPT-4o -> Claude 3.5 Sonnet -> Gemini 1.5 Pro
-  'gpt-4o': ['claude-3-5-sonnet-20241022', 'gemini-1.5-pro'],
-  'gpt-4o-mini': ['claude-3-5-haiku-20241022', 'gemini-1.5-flash'],
-  // Gemini -> GPT -> Claude
-  'gemini-1.5-pro': ['gpt-4o', 'claude-3-5-sonnet-20241022'],
-  'gemini-1.5-flash': ['gpt-4o-mini', 'claude-3-5-haiku-20241022'],
-  // DeepSeek -> OpenAI
-  'deepseek-chat': ['gpt-4o-mini', 'gemini-1.5-flash']
+  // Legacy chains preserved with modern extensions
+  'claude-3-5-sonnet-20241022': ['gpt-4o', 'gemini-1.5-pro', 'claude-sonnet-4', 'gpt-4.1'],
+  'claude-3-5-haiku-20241022': ['gpt-4o-mini', 'gemini-1.5-flash', 'gpt-4.1-mini', 'gemini-2.5-flash'],
+  'gpt-4o': ['claude-3-5-sonnet-20241022', 'gemini-1.5-pro', 'gpt-4.1', 'claude-sonnet-4'],
+  'gpt-4o-mini': ['claude-3-5-haiku-20241022', 'gemini-1.5-flash', 'gpt-4.1-mini', 'gemini-2.5-flash'],
+  'gemini-1.5-pro': ['gpt-4o', 'claude-3-5-sonnet-20241022', 'gemini-2.5-pro'],
+  'gemini-1.5-flash': ['gpt-4o-mini', 'claude-3-5-haiku-20241022', 'gemini-2.5-flash'],
+  'deepseek-chat': ['gpt-4o-mini', 'gemini-1.5-flash', 'gpt-4.1-mini', 'gemini-2.5-flash'],
+
+  // Modern 2025/2026 models
+  'gpt-4.1': ['claude-sonnet-4', 'gemini-2.5-pro', 'gpt-4o'],
+  'gpt-4.1-mini': ['claude-haiku-4-5', 'gemini-2.5-flash', 'gpt-4o-mini'],
+  'gpt-4.1-nano': ['gemini-2.0-flash', 'gpt-4o-mini', 'llama-3.1-8b-instant'],
+  'o3': ['claude-opus-4', 'deepseek-r1', 'gemini-2.5-pro'],
+  'o4-mini': ['deepseek-r1', 'gemini-2.5-flash', 'o3-mini'],
+  'o3-mini': ['o4-mini', 'deepseek-reasoner', 'gemini-2.5-flash'],
+  'claude-sonnet-4': ['gpt-4.1', 'gemini-2.5-pro', 'claude-3-7-sonnet'],
+  'claude-sonnet-4-20250514': ['gpt-4.1', 'gemini-2.5-pro', 'claude-3-7-sonnet-20250219'],
+  'claude-opus-4': ['o3', 'gemini-2.5-pro', 'claude-sonnet-4'],
+  'claude-opus-4-20250514': ['o3', 'gemini-2.5-pro', 'claude-sonnet-4-20250514'],
+  'claude-3-7-sonnet': ['gpt-4.1', 'gemini-2.5-pro', 'claude-sonnet-4'],
+  'claude-3-7-sonnet-20250219': ['gpt-4.1', 'gemini-2.5-pro', 'claude-3-5-sonnet-20241022'],
+  'claude-haiku-4-5': ['gpt-4.1-mini', 'gemini-2.5-flash', 'gpt-4o-mini'],
+  'gemini-2.5-pro': ['claude-sonnet-4', 'gpt-4.1', 'o3'],
+  'gemini-2.5-flash': ['gpt-4.1-mini', 'claude-haiku-4-5', 'gemini-2.0-flash'],
+  'gemini-2.0-flash': ['gpt-4.1-mini', 'gpt-4o-mini', 'gemini-2.5-flash'],
+  'gemini-2.0-flash-exp': ['gemini-2.0-flash', 'gpt-4.1-mini', 'gpt-4o-mini'],
+  'deepseek-r1': ['o4-mini', 'deepseek-reasoner', 'gemini-2.5-pro'],
+  'deepseek-reasoner': ['deepseek-r1', 'o4-mini', 'claude-3-7-sonnet'],
+  'grok-3': ['claude-sonnet-4', 'gpt-4.1', 'gemini-2.5-pro'],
+  'grok-3-mini': ['gpt-4.1-mini', 'o4-mini', 'gemini-2.5-flash']
 };
+
+/**
+ * Returns a deduplicated ordered fallback chain for a given model.
+ */
+function getFallbackChain(model, extraFallbacks = []) {
+  if (!model || typeof model !== 'string') {
+    return Array.isArray(extraFallbacks) ? [...new Set(extraFallbacks.filter(Boolean))] : [];
+  }
+
+  const trimmed = model.trim();
+  const lower = trimmed.toLowerCase();
+  const stripped = lower.includes('/') ? lower.slice(lower.indexOf('/') + 1) : lower;
+
+  let baseChain = DEFAULT_FALLBACKS[trimmed] || DEFAULT_FALLBACKS[lower] || DEFAULT_FALLBACKS[stripped];
+  if (!baseChain) {
+    // Prefix family lookup (longest match)
+    const keys = Object.keys(DEFAULT_FALLBACKS).sort((a, b) => b.length - a.length);
+    for (const key of keys) {
+      if (stripped.startsWith(key)) {
+        baseChain = DEFAULT_FALLBACKS[key];
+        break;
+      }
+    }
+  }
+
+  const combined = [
+    ...(Array.isArray(baseChain) ? baseChain : []),
+    ...(Array.isArray(extraFallbacks) ? extraFallbacks : [])
+  ];
+
+  const seen = new Set([lower, stripped]);
+  const result = [];
+  for (const candidate of combined) {
+    if (!candidate || typeof candidate !== 'string') continue;
+    const cTrim = candidate.trim();
+    const cLower = cTrim.toLowerCase();
+    if (!cLower || seen.has(cLower)) continue;
+    seen.add(cLower);
+    result.push(cTrim);
+  }
+  return result;
+}
 
 module.exports = {
   CircuitBreaker,
   retryWithBackoff,
   DEFAULT_FALLBACKS,
+  getFallbackChain,
   circuitBreaker: new CircuitBreaker()
 };

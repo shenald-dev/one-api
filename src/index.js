@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// one-api — Universal Edge LLM Gateway (v3.0.0 Flagship Evolution)
+// one-api — Universal Edge LLM Gateway (v4.0.0 Flagship Evolution)
 const path = require('path');
 const fs = require('fs');
 const { performance } = require('perf_hooks');
@@ -14,7 +14,9 @@ const authMiddleware = require('./middleware/auth');
 const metrics = require('./middleware/metrics');
 const { flightRecorder } = require('./engine/flight-recorder');
 const { mcpServer } = require('./mcp/server');
-const { handleMcpSse, handleMcpJsonRpc } = require('./routes/mcp');
+const { handleMcpSse, handleMcpJsonRpc, handleMcpDelete } = require('./routes/mcp');
+const { handleAgentCard, handleA2ARpc } = require('./routes/a2a');
+const { handleListKeys, handleCreateKey, handleRevokeKey } = require('./routes/keys');
 const {
   handleGetTraces,
   handleGetTraceById,
@@ -85,8 +87,19 @@ app.use(flightRecorder.middleware());
 // Telemetry & metrics collector
 app.use(metrics.middleware());
 
-// Response compression
-const baseCompress = compression({ threshold: 0 });
+// Response compression (never buffer SSE streams)
+const baseCompress = compression({
+  threshold: 0,
+  filter: (req, res) => {
+    if (
+      (req.headers.accept && req.headers.accept.includes('text/event-stream')) ||
+      (req.body && (req.body.stream === true || req.body.method === 'message/stream'))
+    ) {
+      return false;
+    }
+    return typeof compression.filter === 'function' ? compression.filter(req, res) : true;
+  }
+});
 const compressMiddleware = (req, res, next) => (process.env.ENABLE_COMPRESSION !== 'false' ? baseCompress(req, res, next) : next());
 
 // JSON request body parser
@@ -96,11 +109,13 @@ const jsonParser = express.json({ limit: config.maxPayloadSize || '512kb' });
 const dashboardPath = path.join(__dirname, '../public/index.html');
 const dashboardHtml = fs.existsSync(dashboardPath) ? fs.readFileSync(dashboardPath, 'utf-8') : '';
 
-// Edge Gateway Dashboard Routes (Unauthenticated for browser inspection)
+// Edge Gateway Dashboard & Agent Discovery Routes (Unauthenticated for browser / A2A discovery)
 app.get('/dashboard', (req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.status(200).send(dashboardHtml);
 });
+
+app.get('/.well-known/agent.json', handleAgentCard);
 
 app.get('/', (req, res) => {
   if (req.accepts('html') && !req.accepts('json')) {
@@ -109,16 +124,19 @@ app.get('/', (req, res) => {
   }
   res.status(200).json({
     gateway: 'one-api',
-    version: '3.0.0',
+    version: '4.0.0',
     status: 'online',
     dashboard: '/dashboard',
     endpoints: {
       completions: '/v1/chat/completions',
       embeddings: '/v1/embeddings',
       models: '/v1/models',
+      keys: '/v1/keys',
       metrics: '/v1/metrics',
       traces: '/v1/traces',
       mcp: '/v1/mcp',
+      a2a: '/a2a',
+      agentCard: '/.well-known/agent.json',
       health: '/health'
     }
   });
@@ -127,12 +145,29 @@ app.get('/', (req, res) => {
 // Gateway Authentication
 app.use(authMiddleware);
 
-// Model Context Protocol (MCP) Endpoints
+// Agent2Agent (A2A) Protocol Endpoint
+app.post('/a2a', jsonParser, compressMiddleware, handleA2ARpc);
+
+// Model Context Protocol (MCP) Endpoints (Streamable HTTP 2025-11-25 + Legacy SSE)
 app.get('/mcp', handleMcpSse);
 app.post('/mcp', jsonParser, handleMcpJsonRpc);
 app.post('/mcp/messages', jsonParser, handleMcpJsonRpc);
 app.get('/v1/mcp', handleMcpSse);
 app.post('/v1/mcp', jsonParser, handleMcpJsonRpc);
+
+// Virtual Key Management Endpoints
+app.get('/v1/keys', handleListKeys);
+app.post('/v1/keys', jsonParser, handleCreateKey);
+
+if (typeof app.delete === 'function') {
+  app.delete('/mcp', handleMcpDelete);
+  app.delete('/v1/mcp', handleMcpDelete);
+  app.delete('/v1/keys/:id', handleRevokeKey);
+} else {
+  app.use('/mcp', (req, res, next) => (req.method === 'DELETE' ? handleMcpDelete(req, res, next) : next()));
+  app.use('/v1/mcp', (req, res, next) => (req.method === 'DELETE' ? handleMcpDelete(req, res, next) : next()));
+  app.use('/v1/keys/:id', (req, res, next) => (req.method === 'DELETE' ? handleRevokeKey(req, res, next) : next()));
+}
 
 // Telemetry & Traces Routes
 app.get('/health/detailed', handleDetailedHealth);
@@ -248,13 +283,16 @@ function runCli(customArgs) {
     const PORT = process.env.PORT || 3000;
     const server = app.listen(PORT, () => {
       console.log('\n' + '='.repeat(60));
-      console.log(`🌌 one-api Gateway v3.0.0 listening on port ${PORT}`);
-      console.log(`📡 Endpoints:`);
+      console.log(`one-api Gateway v4.0.0 listening on port ${PORT}`);
+      console.log('Endpoints:');
       console.log(`   - Dashboard:      http://localhost:${PORT}/dashboard`);
       console.log(`   - Chat API:       POST http://localhost:${PORT}/v1/chat/completions`);
       console.log(`   - Embeddings:     POST http://localhost:${PORT}/v1/embeddings`);
       console.log(`   - Models Catalog: GET  http://localhost:${PORT}/v1/models`);
-      console.log(`   - MCP Server:     GET/POST http://localhost:${PORT}/v1/mcp`);
+      console.log(`   - Virtual Keys:   GET/POST http://localhost:${PORT}/v1/keys`);
+      console.log(`   - MCP Server:     GET/POST/DELETE http://localhost:${PORT}/v1/mcp`);
+      console.log(`   - A2A Gateway:    POST http://localhost:${PORT}/a2a`);
+      console.log(`   - Agent Card:     GET  http://localhost:${PORT}/.well-known/agent.json`);
       console.log(`   - Flight Traces:  GET  http://localhost:${PORT}/v1/traces`);
       console.log(`   - Telemetry:      GET  http://localhost:${PORT}/v1/metrics`);
       console.log(`   - Health:         GET  http://localhost:${PORT}/health`);

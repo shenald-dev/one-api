@@ -7,38 +7,49 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌌</text></svg>">
   <style>
     :root {
-      --bg: #090c10;
-      --card-bg: #161b22;
-      --card-border: #30363d;
+      --bg: #070a0f;
+      --card-bg: rgba(20, 26, 35, 0.74);
+      --card-border: rgba(56, 68, 84, 0.72);
       --text: #f0f6fc;
       --text-muted: #8b949e;
       --cyan: #00f0ff;
-      --cyan-dim: rgba(0, 240, 255, 0.1);
+      --cyan-dim: rgba(0, 240, 255, 0.12);
       --green: #2ea043;
-      --green-dim: rgba(46, 160, 67, 0.15);
+      --green-dim: rgba(46, 160, 67, 0.16);
       --yellow: #d29922;
+      --yellow-dim: rgba(210, 153, 34, 0.15);
       --red: #f85149;
+      --red-dim: rgba(248, 81, 73, 0.16);
       --purple: #a371f7;
-      --code-bg: #0d1117;
+      --purple-dim: rgba(163, 113, 247, 0.16);
+      --code-bg: rgba(11, 15, 22, 0.88);
       --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: var(--bg);
+      background:
+        radial-gradient(circle at 15% 10%, rgba(0, 240, 255, 0.08), transparent 36%),
+        radial-gradient(circle at 85% 18%, rgba(163, 113, 247, 0.08), transparent 38%),
+        var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       line-height: 1.5;
-      padding-bottom: 60px;
+      padding-bottom: 72px;
+      min-height: 100vh;
     }
 
     header {
-      background: var(--card-bg);
+      background: rgba(16, 21, 29, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--card-border);
-      padding: 16px 28px;
+      padding: 14px 28px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
       position: sticky;
       top: 0;
       z-index: 100;
@@ -49,116 +60,171 @@
       align-items: center;
       gap: 12px;
       font-weight: 700;
-      font-size: 1.25rem;
-      letter-spacing: -0.5px;
+      font-size: 1.2rem;
+      letter-spacing: -0.4px;
     }
 
     .brand span.badge {
-      font-size: 0.75rem;
-      padding: 3px 8px;
+      font-size: 0.74rem;
+      padding: 3px 9px;
       border-radius: 12px;
       background: var(--cyan-dim);
       color: var(--cyan);
-      border: 1px solid rgba(0, 240, 255, 0.3);
+      border: 1px solid rgba(0, 240, 255, 0.35);
       font-family: var(--font-mono);
+    }
+
+    .auth-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .auth-bar input {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      width: 225px;
+      font-family: var(--font-mono);
+    }
+
+    .auth-pill {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+    }
+    .auth-pill.authed {
+      background: var(--green-dim);
+      color: #56d364;
+      border-color: rgba(46, 160, 67, 0.45);
+    }
+    .auth-pill.warn {
+      background: var(--red-dim);
+      color: var(--red);
+      border-color: rgba(248, 81, 73, 0.45);
     }
 
     .header-links {
       display: flex;
-      gap: 16px;
+      gap: 14px;
       align-items: center;
+      flex-wrap: wrap;
     }
 
     .header-links a {
       color: var(--text-muted);
       text-decoration: none;
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       transition: color 0.2s;
     }
     .header-links a:hover { color: var(--cyan); }
 
     .container {
-      max-width: 1240px;
-      margin: 28px auto;
+      max-width: 1280px;
+      margin: 26px auto;
       padding: 0 20px;
       display: grid;
-      gap: 24px;
+      gap: 22px;
     }
 
-    /* Metric Grid */
     .metric-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 14px;
     }
 
     .metric-card {
       background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border: 1px solid var(--card-border);
-      border-radius: 8px;
-      padding: 16px 20px;
+      border-radius: 10px;
+      padding: 15px 18px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 4px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
     }
 
     .metric-card .label {
-      font-size: 0.8rem;
+      font-size: 0.75rem;
       color: var(--text-muted);
       text-transform: uppercase;
       letter-spacing: 0.5px;
     }
 
     .metric-card .value {
-      font-size: 1.6rem;
+      font-size: 1.55rem;
       font-weight: 700;
       font-family: var(--font-mono);
       color: var(--cyan);
     }
 
-    /* Section Cards */
+    .metric-card .sub {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .two-col-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 22px;
+    }
+
+    @media (max-width: 960px) {
+      .two-col-grid { grid-template-columns: 1fr; }
+    }
+
     .section-card {
       background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border: 1px solid var(--card-border);
-      border-radius: 8px;
+      border-radius: 10px;
       overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
     }
 
     .section-header {
-      padding: 16px 20px;
+      padding: 14px 20px;
       border-bottom: 1px solid var(--card-border);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      background: rgba(22, 27, 34, 0.8);
+      flex-wrap: wrap;
+      gap: 10px;
+      background: rgba(16, 21, 29, 0.65);
     }
 
     .section-header h2 {
-      font-size: 1rem;
+      font-size: 0.98rem;
       font-weight: 600;
       display: flex;
       align-items: center;
       gap: 8px;
     }
 
-    .section-body { padding: 20px; }
+    .section-body { padding: 18px 20px; }
 
-    /* Provider Badges */
     .providers-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
     }
 
     .provider-pill {
       background: var(--code-bg);
       border: 1px solid var(--card-border);
       padding: 10px 14px;
-      border-radius: 6px;
+      border-radius: 7px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
     }
 
     .status-dot {
@@ -166,10 +232,13 @@
       height: 8px;
       border-radius: 50%;
       background: var(--green);
-      box-shadow: 0 0 6px var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+    .status-dot.open {
+      background: var(--red);
+      box-shadow: 0 0 8px var(--red);
     }
 
-    /* Playground */
     .playground-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -180,27 +249,35 @@
       .playground-grid { grid-template-columns: 1fr; }
     }
 
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
     .form-group {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      margin-bottom: 16px;
+      gap: 6px;
+      margin-bottom: 14px;
     }
 
     label {
-      font-size: 0.8rem;
+      font-size: 0.76rem;
       color: var(--text-muted);
       text-transform: uppercase;
       font-weight: 600;
+      letter-spacing: 0.4px;
     }
 
     select, input, textarea {
       background: var(--code-bg);
       border: 1px solid var(--card-border);
       border-radius: 6px;
-      padding: 10px 14px;
+      padding: 9px 12px;
       color: var(--text);
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       outline: none;
     }
     select:focus, input:focus, textarea:focus { border-color: var(--cyan); }
@@ -211,19 +288,31 @@
       color: #050505;
       font-weight: 700;
       border: none;
-      padding: 10px 20px;
+      padding: 9px 18px;
       border-radius: 6px;
       cursor: pointer;
-      font-size: 0.9rem;
-      transition: opacity 0.2s;
+      font-size: 0.86rem;
+      transition: opacity 0.2s, transform 0.1s;
     }
     .btn:hover { opacity: 0.9; }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-secondary {
       background: var(--code-bg);
       color: var(--text);
       border: 1px solid var(--card-border);
     }
-    .btn-secondary:hover { border-color: var(--text-muted); }
+    .btn-secondary:hover { border-color: var(--cyan); }
+    .btn-danger {
+      background: var(--red-dim);
+      color: var(--red);
+      border: 1px solid rgba(248, 81, 73, 0.4);
+    }
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
 
     .output-box {
       background: var(--code-bg);
@@ -231,8 +320,8 @@
       border-radius: 6px;
       padding: 14px;
       font-family: var(--font-mono);
-      font-size: 0.85rem;
-      min-height: 220px;
+      font-size: 0.84rem;
+      min-height: 225px;
       max-height: 380px;
       overflow-y: auto;
       white-space: pre-wrap;
@@ -240,81 +329,334 @@
       color: #c9d1d9;
     }
 
-    /* Model Table & Traces Table */
+    .mini-stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .mini-stat {
+      background: var(--code-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+    .mini-stat .k { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; }
+    .mini-stat .v { font-size: 1.05rem; font-weight: 700; font-family: var(--font-mono); color: var(--text); margin-top: 2px; }
+
     .table-container { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.88rem; }
-    th, td { padding: 10px 16px; border-bottom: 1px solid var(--card-border); }
-    th { color: var(--text-muted); font-weight: 600; text-transform: uppercase; font-size: 0.75rem; }
-    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; }
+    th, td { padding: 10px 14px; border-bottom: 1px solid var(--card-border); }
+    th { color: var(--text-muted); font-weight: 600; text-transform: uppercase; font-size: 0.72rem; }
+    tr:hover td { background: rgba(255, 255, 255, 0.025); }
     .tag {
-      font-size: 0.75rem;
+      font-size: 0.73rem;
       padding: 2px 6px;
       border-radius: 4px;
       font-family: var(--font-mono);
-      background: var(--card-border);
+      background: rgba(48, 54, 61, 0.7);
+      display: inline-block;
     }
-    .tag-alias { background: rgba(163, 113, 247, 0.2); color: var(--purple); border: 1px solid rgba(163, 113, 247, 0.4); }
-    .tag-cache-exact { background: var(--green-dim); color: var(--green); border: 1px solid rgba(46, 160, 67, 0.4); }
+    .tag-alias { background: var(--purple-dim); color: var(--purple); border: 1px solid rgba(163, 113, 247, 0.4); }
+    .tag-cache-exact { background: var(--green-dim); color: #56d364; border: 1px solid rgba(46, 160, 67, 0.4); }
     .tag-cache-semantic { background: var(--cyan-dim); color: var(--cyan); border: 1px solid rgba(0, 240, 255, 0.4); }
+    .tag-revoked { background: var(--red-dim); color: var(--red); border: 1px solid rgba(248, 81, 73, 0.4); }
+
+    .protocol-box {
+      background: var(--code-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    .protocol-box:last-child { margin-bottom: 0; }
+    .skills-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .banner-secret {
+      background: rgba(46, 160, 67, 0.14);
+      border: 1px solid rgba(46, 160, 67, 0.45);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .banner-secret code {
+      font-family: var(--font-mono);
+      color: #7ee787;
+      word-break: break-all;
+    }
+
+    /* Replay Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 6, 12, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 500;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-panel {
+      background: #111722;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      max-width: 980px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+    .diff-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 14px;
+    }
+    @media (max-width: 760px) {
+      .diff-grid { grid-template-columns: 1fr; }
+    }
+    .diff-pane {
+      background: var(--code-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .diff-pane pre {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #c9d1d9;
+      margin-top: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
       <span>🌌 one-api</span>
-      <span class="badge">v3.0.0 Gateway</span>
+      <span class="badge">v4.0.0 Gateway</span>
+    </div>
+    <div class="auth-bar">
+      <input type="password" id="auth-token-input" placeholder="Bearer Key (ONE_API_KEY / sk-oa-...)" autocomplete="off" />
+      <button class="btn btn-secondary btn-sm" onclick="saveAuthToken()">Auth</button>
+      <button class="btn btn-secondary btn-sm" onclick="clearAuthToken()">Clear</button>
+      <span class="auth-pill" id="auth-status-pill">Open / Unset</span>
     </div>
     <div class="header-links">
       <a href="/v1/models" target="_blank">Models API</a>
       <a href="/v1/mcp" target="_blank">MCP Server</a>
+      <a href="/.well-known/agent.json" target="_blank">A2A Card</a>
       <a href="/v1/traces" target="_blank">Flight Traces</a>
       <a href="/v1/metrics" target="_blank">Telemetry JSON</a>
       <a href="/health/detailed" target="_blank">Health Ping</a>
-      <a href="https://github.com/shenald-dev/one-api" target="_blank">GitHub</a>
     </div>
   </header>
 
   <div class="container">
-    <!-- Metrics Bar -->
+    <!-- Top Metrics Bar -->
     <div class="metric-grid">
       <div class="metric-card">
         <span class="label">Total Requests</span>
         <span class="value" id="val-requests">0</span>
+        <span class="sub" id="sub-requests">0 active</span>
       </div>
       <div class="metric-card">
         <span class="label">Avg Latency</span>
         <span class="value" id="val-latency">0ms</span>
+        <span class="sub" id="sub-latency">0 samples</span>
       </div>
       <div class="metric-card">
         <span class="label">Cache Hit Rate</span>
         <span class="value" id="val-cache">0%</span>
+        <span class="sub" id="sub-cache">0 exact / 0 semantic</span>
       </div>
       <div class="metric-card">
         <span class="label">Total Tokens</span>
         <span class="value" id="val-tokens">0</span>
+        <span class="sub" id="sub-tokens">0 in / 0 out</span>
       </div>
       <div class="metric-card">
         <span class="label">Est. Total Cost</span>
-        <span class="value" id="val-cost" style="color: var(--purple);">$0.00</span>
+        <span class="value" id="val-cost" style="color: var(--purple);">$0.0000</span>
+        <span class="sub" id="sub-cost-saved">Saved: $0.0000</span>
       </div>
     </div>
 
     <!-- Active Providers & Circuit Breakers -->
     <div class="section-card">
       <div class="section-header">
-        <h2>⚡ Provider Adapters & Health</h2>
-        <span style="font-size: 0.8rem; color: var(--text-muted);">Circuit Breakers Active</span>
+        <h2>⚡ Provider Adapters & Circuit Breakers</h2>
+        <span style="font-size: 0.8rem; color: var(--text-muted);" id="providers-summary">Circuit Breakers Active</span>
       </div>
       <div class="section-body">
         <div class="providers-grid" id="providers-container">
-          <div class="provider-pill active"><span>OpenAI</span><span class="status-dot"></span></div>
-          <div class="provider-pill active"><span>Anthropic</span><span class="status-dot"></span></div>
-          <div class="provider-pill active"><span>Gemini</span><span class="status-dot"></span></div>
-          <div class="provider-pill active"><span>DeepSeek</span><span class="status-dot"></span></div>
-          <div class="provider-pill active"><span>Groq</span><span class="status-dot"></span></div>
-          <div class="provider-pill active"><span>Ollama (Local)</span><span class="status-dot"></span></div>
-          <div class="provider-pill active"><span>MCP Server Hub</span><span class="status-dot"></span></div>
-          <div class="provider-pill active"><span>Smart Local Fallback</span><span class="status-dot"></span></div>
+          <div class="provider-pill"><span>OpenAI</span><span class="status-dot"></span></div>
+          <div class="provider-pill"><span>Anthropic</span><span class="status-dot"></span></div>
+          <div class="provider-pill"><span>Gemini</span><span class="status-dot"></span></div>
+          <div class="provider-pill"><span>DeepSeek</span><span class="status-dot"></span></div>
+          <div class="provider-pill"><span>Groq</span><span class="status-dot"></span></div>
+          <div class="provider-pill"><span>Ollama (Local)</span><span class="status-dot"></span></div>
+          <div class="provider-pill"><span>MCP 2025-11-25</span><span class="status-dot"></span></div>
+          <div class="provider-pill"><span>Smart Local Fallback</span><span class="status-dot"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Adaptive Bandit Telemetry + Protocol Plane -->
+    <div class="two-col-grid">
+      <div class="section-card">
+        <div class="section-header">
+          <h2>🎯 Bandit Router & Adaptive Telemetry</h2>
+          <span style="font-size: 0.78rem; color: var(--text-muted);">Thompson Sampling & TTFT Hedging</span>
+        </div>
+        <div class="section-body">
+          <div class="mini-stats-row">
+            <div class="mini-stat">
+              <div class="k">Hedge Win Rate</div>
+              <div class="v" id="val-hedge-rate">0% (0/0)</div>
+            </div>
+            <div class="mini-stat">
+              <div class="k">Hedge Budget</div>
+              <div class="v" id="val-hedge-budget">1.0 / 5.0</div>
+            </div>
+            <div class="mini-stat">
+              <div class="k">Cascade Escalations</div>
+              <div class="v" id="val-cascades">0</div>
+            </div>
+            <div class="mini-stat">
+              <div class="k">Loop Breaker Blocks</div>
+              <div class="v" id="val-loops-blocked" style="color: var(--yellow);">0</div>
+            </div>
+          </div>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>α / β Posterior</th>
+                  <th>Success</th>
+                  <th>EMA Latency</th>
+                  <th>Samples</th>
+                </tr>
+              </thead>
+              <tbody id="bandit-table">
+                <tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No bandit samples recorded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-header">
+          <h2>🛰️ A2A & MCP Protocol Plane</h2>
+          <button class="btn btn-secondary btn-sm" onclick="loadProtocolPlane()">Refresh Card</button>
+        </div>
+        <div class="section-body">
+          <div class="protocol-box" id="a2a-card-status">
+            <div style="font-size: 0.85rem; color: var(--text-muted);">Loading A2A Agent Card (/.well-known/agent.json)...</div>
+          </div>
+          <div class="protocol-box">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <strong>MCP Streamable HTTP (2025-11-25)</strong>
+              <span class="tag tag-cache-exact">ACTIVE</span>
+            </div>
+            <div style="font-size: 0.8rem; color: var(--text-muted); font-family: var(--font-mono);">
+              POST / GET / DELETE /mcp &amp; /v1/mcp<br>
+              Header: Mcp-Session-Id | Stateless + SSE Streams<br>
+              Async Tasks: tasks/get, tasks/result, tasks/cancel<br>
+              Security: Origin DNS-Rebinding Guard Enabled
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Virtual Keys & Budget Governance Panel -->
+    <div class="section-card">
+      <div class="section-header">
+        <h2>🔐 Virtual Keys & Budget Governance</h2>
+        <button class="btn btn-secondary btn-sm" onclick="loadKeys()">Refresh Keys</button>
+      </div>
+      <div class="section-body">
+        <div class="banner-secret" id="created-key-banner">
+          <div>
+            <strong style="color: #56d364;">New Virtual Key Created (copy now, shown once):</strong>
+            <div style="margin-top: 4px;"><code id="created-key-value"></code></div>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-secondary btn-sm" onclick="useCreatedKey()">Use as Auth Token</button>
+            <button class="btn btn-secondary btn-sm" onclick="dismissCreatedKey()">Dismiss</button>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div>
+            <label>Key Name</label>
+            <input type="text" id="vk-name" placeholder="agent-worker-prod" style="width: 100%; margin-top: 4px;" />
+          </div>
+          <div>
+            <label>Role</label>
+            <select id="vk-role" style="width: 100%; margin-top: 4px;">
+              <option value="developer">developer</option>
+              <option value="admin">admin</option>
+            </select>
+          </div>
+          <div>
+            <label>Models (* or csv)</label>
+            <input type="text" id="vk-models" value="*" style="width: 100%; margin-top: 4px;" />
+          </div>
+          <div>
+            <label>RPM Limit</label>
+            <input type="number" id="vk-rpm" value="60" min="0" style="width: 100%; margin-top: 4px;" />
+          </div>
+          <div>
+            <label>TPM Limit</label>
+            <input type="number" id="vk-tpm" value="100000" min="0" style="width: 100%; margin-top: 4px;" />
+          </div>
+          <div>
+            <label>Budget USD</label>
+            <input type="number" id="vk-budget" value="10" min="0" step="0.01" style="width: 100%; margin-top: 4px;" />
+          </div>
+          <div style="display: flex; align-items: flex-end;">
+            <button class="btn" style="width: 100%;" onclick="createVirtualKey()">+ Mint Key</button>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Prefix</th>
+                <th>Role</th>
+                <th>Models</th>
+                <th>RPM / TPM</th>
+                <th>Spent / Budget</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="keys-table">
+              <tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 16px;">Loading virtual keys...</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -323,25 +665,38 @@
     <div class="section-card">
       <div class="section-header">
         <h2>🧪 Live Gateway Playground</h2>
-        <span style="font-size: 0.8rem; color: var(--text-muted);">Test streaming & completions</span>
+        <span style="font-size: 0.8rem; color: var(--text-muted);">Adaptive routing, streaming, hedging &amp; JSON enforcement</span>
       </div>
       <div class="section-body">
         <div class="playground-grid">
           <div>
-            <div class="form-group">
-              <label>Target Model / Alias</label>
-              <select id="model-select">
-                <option value="fast">fast (alias -> gpt-4o-mini)</option>
-                <option value="smart">smart (alias -> claude-3-5-sonnet)</option>
-                <option value="reasoning">reasoning (alias -> deepseek-reasoner)</option>
-                <option value="code">code (alias -> claude-3-5-sonnet)</option>
-                <option value="gpt-4o">gpt-4o</option>
-                <option value="claude-3-5-sonnet-20241022">claude-3-5-sonnet-20241022</option>
-                <option value="gemini-1.5-pro">gemini-1.5-pro</option>
-                <option value="gemini-1.5-flash">gemini-1.5-flash</option>
-                <option value="deepseek-chat">deepseek-chat</option>
-                <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
-              </select>
+            <div class="form-grid" style="margin-bottom: 10px;">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>Target Model / Alias</label>
+                <select id="model-select">
+                  <option value="auto">auto (Adaptive Complexity &amp; Bandit)</option>
+                  <option value="fast">fast (alias -&gt; gpt-4o-mini)</option>
+                  <option value="smart">smart (alias -&gt; claude-3-5-sonnet)</option>
+                  <option value="reasoning">reasoning (alias -&gt; deepseek-reasoner)</option>
+                  <option value="code">code (alias -&gt; claude-3-5-sonnet)</option>
+                  <option value="gpt-4.1">gpt-4.1</option>
+                  <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+                  <option value="gpt-4o">gpt-4o</option>
+                  <option value="claude-sonnet-4-20250514">claude-sonnet-4</option>
+                  <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                  <option value="deepseek-chat">deepseek-chat</option>
+                  <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>Routing Strategy</label>
+                <select id="routing-strategy">
+                  <option value="balanced">balanced</option>
+                  <option value="fastest">fastest</option>
+                  <option value="cheapest">cheapest</option>
+                  <option value="reliable">reliable</option>
+                </select>
+              </div>
             </div>
             <div class="form-group">
               <label>System Prompt (Optional)</label>
@@ -351,10 +706,16 @@
               <label>User Message</label>
               <textarea id="user-prompt">Explain why an edge LLM gateway is critical for AI agents in two bullet points.</textarea>
             </div>
-            <div style="display: flex; gap: 12px; align-items: center;">
+            <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap;">
               <button class="btn" id="send-btn" onclick="sendPrompt()">🚀 Send Completion</button>
               <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; text-transform: none;">
                 <input type="checkbox" id="stream-toggle" checked /> Stream SSE
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; text-transform: none;">
+                <input type="checkbox" id="json-toggle" /> JSON Mode
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; text-transform: none;">
+                <input type="checkbox" id="hedge-toggle" /> Hedge Race
               </label>
             </div>
           </div>
@@ -373,8 +734,8 @@
       <div class="section-header">
         <h2>🛫 Live Incident Flight Recorder & Traces</h2>
         <div style="display: flex; gap: 8px;">
-          <a href="/v1/traces/export" target="_blank" class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.8rem; text-decoration: none;">Export OpenTelemetry</a>
-          <button class="btn btn-secondary" onclick="loadTraces()" style="padding: 6px 12px; font-size: 0.8rem;">Refresh Traces</button>
+          <a href="/v1/traces/export" target="_blank" class="btn btn-secondary btn-sm" style="text-decoration: none;">Export OTel GenAI</a>
+          <button class="btn btn-secondary btn-sm" onclick="loadTraces()">Refresh Traces</button>
         </div>
       </div>
       <div class="section-body" style="padding: 0;">
@@ -390,10 +751,11 @@
                 <th>Status</th>
                 <th>Cache</th>
                 <th>Cost</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody id="traces-table">
-              <tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 20px;">No recent traces captured yet.</td></tr>
+              <tr><td colspan="9" style="text-align: center; color: var(--text-muted); padding: 20px;">No recent traces captured yet.</td></tr>
             </tbody>
           </table>
         </div>
@@ -404,7 +766,7 @@
     <div class="section-card">
       <div class="section-header">
         <h2>📚 Unified Models & Virtual Aliases Catalog</h2>
-        <button class="btn btn-secondary" onclick="purgeCache()" style="padding: 6px 12px; font-size: 0.8rem;">Purge LRU Cache</button>
+        <button class="btn btn-secondary btn-sm" onclick="purgeCache()">Purge LRU Cache</button>
       </div>
       <div class="section-body" style="padding: 0;">
         <div class="table-container">
@@ -426,7 +788,36 @@
     </div>
   </div>
 
+  <!-- Deterministic Trace Replay Modal -->
+  <div class="modal-backdrop" id="replay-modal">
+    <div class="modal-panel">
+      <div class="section-header">
+        <h2>🔁 Deterministic Trace Replay &amp; Diff</h2>
+        <button class="btn btn-secondary btn-sm" onclick="closeReplayModal()">Close</button>
+      </div>
+      <div class="section-body">
+        <div style="display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px;">
+          <div style="flex: 1; min-width: 220px;">
+            <label>Original Trace ID</label>
+            <input type="text" id="replay-trace-id" readonly style="width: 100%; margin-top: 4px; font-family: var(--font-mono);" />
+          </div>
+          <div style="flex: 1; min-width: 200px;">
+            <label>Model Override (Optional)</label>
+            <input type="text" id="replay-model-override" placeholder="e.g. auto, gpt-4o-mini, claude-sonnet-4" style="width: 100%; margin-top: 4px;" />
+          </div>
+          <button class="btn" id="replay-run-btn" onclick="runReplayFromModal()">Re-Run Replay</button>
+        </div>
+        <div id="replay-diff-container">
+          <div style="color: var(--text-muted); font-size: 0.85rem;">Executing trace replay...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
+    const AUTH_STORAGE_KEY = 'one_api_bearer_token';
+    let lastCreatedKey = '';
+
     function escapeHtml(value) {
       return String(value ?? '')
         .replace(/&/g, '&amp;')
@@ -436,27 +827,296 @@
         .replace(/'/g, '&#39;');
     }
 
-    async function refreshTelemetry() {
+    function getStoredToken() {
       try {
-        const res = await fetch('/v1/metrics');
-        if (!res.ok) return;
-        const data = await res.json();
-        const t = data.telemetry;
-        document.getElementById('val-requests').textContent = t.requests.total;
-        document.getElementById('val-latency').textContent = t.latency.avg_ms + 'ms';
-        document.getElementById('val-tokens').textContent = t.tokens.total.toLocaleString();
-        if (t.tokens.total_cost_usd !== undefined) {
-          document.getElementById('val-cost').textContent = '$' + t.tokens.total_cost_usd.toFixed(4);
-        }
-        if (data.cache) {
-          document.getElementById('val-cache').textContent = data.cache.hitRate + '%';
+        return sessionStorage.getItem(AUTH_STORAGE_KEY) || '';
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function updateAuthBadge(statusText, warn = false) {
+      const pill = document.getElementById('auth-status-pill');
+      const token = getStoredToken();
+      if (statusText) {
+        pill.textContent = statusText;
+      } else {
+        pill.textContent = token ? 'Bearer Stored' : 'Open / Unset';
+      }
+      pill.className = 'auth-pill' + (warn ? ' warn' : (token ? ' authed' : ''));
+    }
+
+    function saveAuthToken() {
+      const input = document.getElementById('auth-token-input');
+      const token = (input.value || '').trim();
+      try {
+        if (token) {
+          sessionStorage.setItem(AUTH_STORAGE_KEY, token);
+        } else {
+          sessionStorage.removeItem(AUTH_STORAGE_KEY);
         }
       } catch (_) {}
+      updateAuthBadge();
+      refreshAll();
+    }
+
+    function clearAuthToken() {
+      document.getElementById('auth-token-input').value = '';
+      try {
+        sessionStorage.removeItem(AUTH_STORAGE_KEY);
+      } catch (_) {}
+      updateAuthBadge();
+      refreshAll();
+    }
+
+    function getAuthHeaders(extra = {}) {
+      const headers = { ...extra };
+      const token = getStoredToken();
+      if (token) {
+        headers['Authorization'] = 'Bearer ' + token;
+      }
+      return headers;
+    }
+
+    async function apiFetch(url, options = {}) {
+      const opts = {
+        ...options,
+        headers: getAuthHeaders(options.headers || {})
+      };
+      const res = await fetch(url, opts);
+      if (res.status === 401) {
+        updateAuthBadge('Auth Required (401)', true);
+      }
+      return res;
+    }
+
+    async function refreshTelemetry() {
+      try {
+        const res = await apiFetch('/v1/metrics');
+        if (!res.ok) return;
+        const data = await res.json();
+        const t = data.telemetry || {};
+
+        document.getElementById('val-requests').textContent = t.requests?.total ?? 0;
+        document.getElementById('sub-requests').textContent = `${t.requests?.active ?? 0} active / ${t.requests?.success ?? 0} ok`;
+        document.getElementById('val-latency').textContent = (t.latency?.avg_ms ?? 0) + 'ms';
+        document.getElementById('sub-latency').textContent = `${t.latency?.samples ?? 0} samples`;
+        document.getElementById('val-tokens').textContent = (t.tokens?.total ?? 0).toLocaleString();
+        document.getElementById('sub-tokens').textContent = `${(t.tokens?.prompt ?? 0).toLocaleString()} in / ${(t.tokens?.completion ?? 0).toLocaleString()} out`;
+        document.getElementById('val-cost').textContent = '$' + Number(t.tokens?.total_cost_usd ?? 0).toFixed(4);
+        document.getElementById('sub-cost-saved').textContent = 'Saved: $' + Number(t.tokens?.cost_saved_usd ?? 0).toFixed(4);
+
+        if (data.cache) {
+          document.getElementById('val-cache').textContent = (data.cache.hitRate ?? 0) + '%';
+          const exact = t.cache_tiers?.exact ?? data.cache.exactHits ?? 0;
+          const semantic = t.cache_tiers?.semantic ?? data.cache.semanticHits ?? 0;
+          document.getElementById('sub-cache').textContent = `${exact} exact / ${semantic} semantic`;
+        }
+
+        const routerStats = data.adaptive_router || data.adaptiveRouter || data.routing || {};
+        const routingMetrics = t.routing || {};
+        const hedgesTrig = routingMetrics.hedgesTriggered ?? routerStats.hedgeBudget?.hedgedCount ?? 0;
+        const hedgesWon = routingMetrics.hedgesWon ?? 0;
+        const hedgeRate = hedgesTrig > 0 ? ((hedgesWon / hedgesTrig) * 100).toFixed(0) : '0';
+        document.getElementById('val-hedge-rate').textContent = `${hedgeRate}% (${hedgesWon}/${hedgesTrig})`;
+
+        if (routerStats.hedgeBudget) {
+          document.getElementById('val-hedge-budget').textContent =
+            `${Number(routerStats.hedgeBudget.tokens ?? 0).toFixed(2)} / ${routerStats.hedgeBudget.capacity ?? 5}`;
+        }
+        document.getElementById('val-cascades').textContent = routingMetrics.cascades ?? 0;
+        document.getElementById('val-loops-blocked').textContent = t.governance?.loopsBlocked ?? 0;
+
+        renderBanditTable(routerStats.models || {});
+        renderProviders(data.active_providers, data.circuit_breakers);
+        updateAuthBadge();
+      } catch (_) {}
+    }
+
+    function renderProviders(activeProviders, circuitBreakers) {
+      if (!Array.isArray(activeProviders) || activeProviders.length === 0) return;
+      const container = document.getElementById('providers-container');
+      const cbMap = circuitBreakers || {};
+      container.innerHTML = '';
+      for (const name of activeProviders) {
+        const state = cbMap[name]?.state || 'CLOSED';
+        const isOpen = state === 'OPEN';
+        const pill = document.createElement('div');
+        pill.className = 'provider-pill';
+        pill.innerHTML = `<span>${escapeHtml(name)}</span><span class="status-dot ${isOpen ? 'open' : ''}" title="${escapeHtml(state)}"></span>`;
+        container.appendChild(pill);
+      }
+      document.getElementById('providers-summary').textContent = `${activeProviders.length} Adapters Online`;
+    }
+
+    function renderBanditTable(modelsMap) {
+      const tbody = document.getElementById('bandit-table');
+      const entries = Object.entries(modelsMap || {});
+      if (entries.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No bandit samples recorded yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = '';
+      for (const [modelName, st] of entries) {
+        const alpha = Number(st.alpha ?? 1);
+        const beta = Number(st.beta ?? 1);
+        const successPct = st.successRate !== undefined
+          ? (Number(st.successRate) * 100).toFixed(1)
+          : ((alpha / Math.max(1, alpha + beta)) * 100).toFixed(1);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><code>${escapeHtml(modelName)}</code></td>
+          <td>${escapeHtml(alpha.toFixed(2))} / ${escapeHtml(beta.toFixed(2))}</td>
+          <td><span class="tag tag-cache-exact">${escapeHtml(successPct)}%</span></td>
+          <td>${escapeHtml(Number(st.emaLatencyMs ?? 0).toFixed(1))}ms</td>
+          <td>${escapeHtml(st.samples ?? 0)}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function loadProtocolPlane() {
+      const box = document.getElementById('a2a-card-status');
+      try {
+        const res = await apiFetch('/.well-known/agent.json');
+        if (!res.ok) {
+          box.innerHTML = `<div style="color: var(--yellow); font-size: 0.84rem;">A2A Agent Card unavailable (HTTP ${escapeHtml(res.status)})</div>`;
+          return;
+        }
+        const card = await res.json();
+        const skills = Array.isArray(card.skills) ? card.skills : [];
+        const skillTags = skills.slice(0, 10).map((s) =>
+          `<span class="tag tag-alias">${escapeHtml(s.name || s.id)}</span>`
+        ).join('');
+        const extraSkills = skills.length > 10
+          ? `<span class="tag">+${escapeHtml(skills.length - 10)} more</span>`
+          : '';
+        box.innerHTML = `
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <strong>A2A Agent Card: ${escapeHtml(card.name || 'one-api')} v${escapeHtml(card.version || '4.0.0')}</strong>
+            <span class="tag tag-cache-semantic">A2A ${escapeHtml(card.protocolVersion || '0.2.5')}</span>
+          </div>
+          <div style="font-size: 0.79rem; color: var(--text-muted); font-family: var(--font-mono);">
+            Endpoint: ${escapeHtml(card.url || '/a2a')}<br>
+            Streaming: ${escapeHtml(Boolean(card.capabilities?.streaming))} | History: ${escapeHtml(Boolean(card.capabilities?.stateTransitionHistory))} | Skills: ${escapeHtml(skills.length)}
+          </div>
+          <div class="skills-wrap">${skillTags}${extraSkills}</div>
+        `;
+      } catch (err) {
+        box.innerHTML = `<div style="color: var(--red); font-size: 0.84rem;">Failed to load Agent Card: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function loadKeys() {
+      const tbody = document.getElementById('keys-table');
+      try {
+        const res = await apiFetch('/v1/keys');
+        if (res.status === 401 || res.status === 403) {
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--yellow); padding: 16px;">Authenticate with Master or Admin key in header to manage Virtual Keys (HTTP ${escapeHtml(res.status)}).</td></tr>`;
+          return;
+        }
+        if (!res.ok) {
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 16px;">Virtual Keys API returned HTTP ${escapeHtml(res.status)}.</td></tr>`;
+          return;
+        }
+        const data = await res.json();
+        const keys = Array.isArray(data) ? data : (data.keys || data.data || []);
+        if (keys.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 16px;">No virtual keys provisioned yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = '';
+        for (const k of keys) {
+          const modelsLabel = Array.isArray(k.models) ? k.models.join(', ') : (k.models || '*');
+          const budgetStr = k.budgetUsd !== null && k.budgetUsd !== undefined
+            ? `$${Number(k.spentUsd || 0).toFixed(4)} / $${Number(k.budgetUsd).toFixed(2)}`
+            : `$${Number(k.spentUsd || 0).toFixed(4)} / ∞`;
+          const statusTag = k.revoked
+            ? '<span class="tag tag-revoked">REVOKED</span>'
+            : '<span class="tag tag-cache-exact">ACTIVE</span>';
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><strong>${escapeHtml(k.name || k.id)}</strong></td>
+            <td><code>${escapeHtml(k.keyPrefix || 'sk-oa-****')}</code></td>
+            <td><span class="tag ${k.role === 'admin' ? 'tag-alias' : ''}">${escapeHtml(k.role || 'developer')}</span></td>
+            <td><code>${escapeHtml(modelsLabel)}</code></td>
+            <td>${escapeHtml(k.rpm || 0)} / ${escapeHtml(k.tpm || 0)}</td>
+            <td>${escapeHtml(budgetStr)}</td>
+            <td>${statusTag}</td>
+            <td>${k.revoked ? '<span style="color: var(--text-muted);">-</span>' : `<button class="btn btn-danger btn-sm revoke-key-btn" data-key-id="${escapeHtml(k.id)}">Revoke</button>`}</td>
+          `;
+          tbody.appendChild(tr);
+        }
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--red); padding: 16px;">Error loading keys: ${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    async function createVirtualKey() {
+      const name = document.getElementById('vk-name').value.trim() || 'virtual-key';
+      const role = document.getElementById('vk-role').value;
+      const modelsRaw = document.getElementById('vk-models').value.trim() || '*';
+      const models = modelsRaw === '*'
+        ? '*'
+        : modelsRaw.split(',').map((s) => s.trim()).filter(Boolean);
+      const rpm = Math.max(0, Math.trunc(Number(document.getElementById('vk-rpm').value || 0)));
+      const tpm = Math.max(0, Math.trunc(Number(document.getElementById('vk-tpm').value || 0)));
+      const budgetRaw = document.getElementById('vk-budget').value;
+      const budgetUsd = budgetRaw !== '' ? Number(budgetRaw) : null;
+
+      try {
+        const res = await apiFetch('/v1/keys', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, role, models, rpm, tpm, budgetUsd })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert('Failed to create virtual key: ' + (data.error?.message || data.error || res.status));
+          return;
+        }
+        const minted = data.key || data.data?.key || '';
+        if (minted) {
+          lastCreatedKey = minted;
+          document.getElementById('created-key-value').textContent = minted;
+          document.getElementById('created-key-banner').style.display = 'flex';
+        }
+        document.getElementById('vk-name').value = '';
+        loadKeys();
+      } catch (err) {
+        alert('Error creating virtual key: ' + err.message);
+      }
+    }
+
+    function useCreatedKey() {
+      if (!lastCreatedKey) return;
+      document.getElementById('auth-token-input').value = lastCreatedKey;
+      saveAuthToken();
+    }
+
+    function dismissCreatedKey() {
+      lastCreatedKey = '';
+      document.getElementById('created-key-banner').style.display = 'none';
+    }
+
+    async function revokeVirtualKey(id) {
+      if (!id) return;
+      try {
+        const res = await apiFetch('/v1/keys/' + encodeURIComponent(id), { method: 'DELETE' });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          alert('Revoke failed: ' + (errData.error?.message || errData.error || res.status));
+          return;
+        }
+        loadKeys();
+      } catch (err) {
+        alert('Revoke failed: ' + err.message);
+      }
     }
 
     async function loadTraces() {
       try {
-        const res = await fetch('/v1/traces?limit=10');
+        const res = await apiFetch('/v1/traces?limit=12');
         if (!res.ok) return;
         const data = await res.json();
         const tbody = document.getElementById('traces-table');
@@ -467,16 +1127,17 @@
           const cacheTag = t.cached
             ? (t.cache_type === 'SEMANTIC' ? '<span class="tag tag-cache-semantic">SEMANTIC</span>' : '<span class="tag tag-cache-exact">EXACT</span>')
             : '<span class="tag" style="color: var(--text-muted);">MISS</span>';
-          const statusColor = t.status < 400 ? 'var(--green)' : 'var(--red)';
-          const safeTraceId = escapeHtml((t.trace_id || '').slice(0, 12));
+          const statusColor = Number(t.status) < 400 ? 'var(--green)' : 'var(--red)';
+          const fullTraceId = String(t.trace_id || t.id || '');
+          const safeShortTraceId = escapeHtml(fullTraceId.slice(0, 12));
           const safeModel = escapeHtml(t.resolved_model || t.model || '-');
           const safeProvider = escapeHtml(t.provider || 'local');
           const safeTotalMs = escapeHtml(t.spans?.total_ms || 0);
           const safeTtft = t.spans?.ttft_ms ? escapeHtml(t.spans.ttft_ms) + 'ms' : '-';
           const safeStatus = escapeHtml(t.status);
-          const safeCost = escapeHtml((t.tokens?.cost_usd || 0).toFixed(5));
+          const safeCost = escapeHtml(Number(t.tokens?.cost_usd || 0).toFixed(5));
           tr.innerHTML = `
-            <td><code>${safeTraceId}...</code></td>
+            <td><code>${safeShortTraceId}...</code></td>
             <td><strong>${safeModel}</strong></td>
             <td><span class="tag">${safeProvider}</span></td>
             <td>${safeTotalMs}ms</td>
@@ -484,15 +1145,98 @@
             <td><span style="color: ${statusColor}; font-weight: 600;">${safeStatus}</span></td>
             <td>${cacheTag}</td>
             <td>$${safeCost}</td>
+            <td><button class="btn btn-secondary btn-sm replay-trace-btn" data-trace-id="${escapeHtml(fullTraceId)}" data-trace-model="${safeModel}">Replay</button></td>
           `;
           tbody.appendChild(tr);
         }
       } catch (_) {}
     }
 
+    function openReplayModal(traceId, defaultModel) {
+      document.getElementById('replay-trace-id').value = traceId;
+      document.getElementById('replay-model-override').value = defaultModel && defaultModel !== '-' ? defaultModel : '';
+      document.getElementById('replay-diff-container').innerHTML = '<div style="color: var(--text-muted); font-size: 0.85rem;">Executing replay against trace snapshot...</div>';
+      document.getElementById('replay-modal').classList.add('open');
+      runReplayFromModal();
+    }
+
+    function closeReplayModal() {
+      document.getElementById('replay-modal').classList.remove('open');
+    }
+
+    async function runReplayFromModal() {
+      const traceId = document.getElementById('replay-trace-id').value.trim();
+      const overrideModel = document.getElementById('replay-model-override').value.trim();
+      const container = document.getElementById('replay-diff-container');
+      const runBtn = document.getElementById('replay-run-btn');
+      if (!traceId) return;
+
+      runBtn.disabled = true;
+      container.innerHTML = '<div style="color: var(--cyan); font-size: 0.85rem;">Running deterministic replay...</div>';
+
+      try {
+        const body = overrideModel ? { model: overrideModel } : {};
+        const res = await apiFetch('/v1/traces/' + encodeURIComponent(traceId) + '/replay', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          container.innerHTML = `<div style="color: var(--red); font-size: 0.86rem;">Replay failed: ${escapeHtml(data.error?.message || data.error || res.status)}</div>`;
+          return;
+        }
+
+        const orig = data.original || {};
+        const rep = data.replayed || {};
+        const diff = data.diff || {};
+        const snapshotBadge = data.replay?.deterministic_snapshot_used
+          ? '<span class="tag tag-cache-exact">DETERMINISTIC SNAPSHOT</span>'
+          : '<span class="tag">FALLBACK PROMPT</span>';
+        const modelChangedTag = diff.model_changed
+          ? '<span class="tag tag-alias">MODEL CHANGED</span>'
+          : '<span class="tag">SAME MODEL</span>';
+
+        const latDelta = Number(diff.latency_delta_ms || 0);
+        const costDelta = Number(diff.cost_delta_usd || 0);
+
+        container.innerHTML = `
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px;">
+            ${snapshotBadge}
+            ${modelChangedTag}
+            <span class="tag">Latency Δ: ${escapeHtml((latDelta >= 0 ? '+' : '') + latDelta)}ms</span>
+            <span class="tag">Cost Δ: ${escapeHtml((costDelta >= 0 ? '+$' : '-$') + Math.abs(costDelta).toFixed(6))}</span>
+            <span class="tag">Replay Trace: ${escapeHtml((data.replayTraceId || data.replay?.replay_trace_id || '').slice(0, 12))}...</span>
+          </div>
+          <div class="diff-grid">
+            <div class="diff-pane">
+              <div style="display: flex; justify-content: space-between; font-size: 0.8rem;">
+                <strong>Original (${escapeHtml(orig.model || '-')})</strong>
+                <span style="color: var(--text-muted);">${escapeHtml(orig.latency_ms ?? 0)}ms | $${escapeHtml(Number(orig.cost_usd ?? 0).toFixed(6))}</span>
+              </div>
+              <pre>${escapeHtml(orig.response_preview || '(No stored preview)')}</pre>
+            </div>
+            <div class="diff-pane">
+              <div style="display: flex; justify-content: space-between; font-size: 0.8rem;">
+                <strong>Replayed (${escapeHtml(rep.model || '-')})</strong>
+                <span style="color: var(--cyan);">${escapeHtml(rep.latency_ms ?? 0)}ms | $${escapeHtml(Number(rep.cost_usd ?? 0).toFixed(6))}</span>
+              </div>
+              <pre>${escapeHtml(rep.content || '(Empty response)')}</pre>
+            </div>
+          </div>
+        `;
+        loadTraces();
+        refreshTelemetry();
+      } catch (err) {
+        container.innerHTML = `<div style="color: var(--red); font-size: 0.86rem;">Replay error: ${escapeHtml(err.message)}</div>`;
+      } finally {
+        runBtn.disabled = false;
+      }
+    }
+
     async function loadModels() {
       try {
-        const res = await fetch('/v1/models');
+        const res = await apiFetch('/v1/models');
         if (!res.ok) return;
         const data = await res.json();
         const tbody = document.getElementById('models-table');
@@ -516,7 +1260,11 @@
 
     async function purgeCache() {
       try {
-        await fetch('/v1/cache/clear', { method: 'POST' });
+        const res = await apiFetch('/v1/cache/clear', { method: 'POST' });
+        if (!res.ok) {
+          alert('Failed to purge cache (HTTP ' + res.status + ')');
+          return;
+        }
         alert('Gateway in-memory cache successfully purged.');
         refreshTelemetry();
       } catch (_) {}
@@ -524,9 +1272,12 @@
 
     async function sendPrompt() {
       const model = document.getElementById('model-select').value;
+      const strategy = document.getElementById('routing-strategy').value;
       const sysPrompt = document.getElementById('system-prompt').value;
       const userPrompt = document.getElementById('user-prompt').value;
       const stream = document.getElementById('stream-toggle').checked;
+      const jsonMode = document.getElementById('json-toggle').checked;
+      const hedgeEnabled = document.getElementById('hedge-toggle').checked;
       const outputBox = document.getElementById('output-box');
       const outputMeta = document.getElementById('output-meta');
       const sendBtn = document.getElementById('send-btn');
@@ -535,21 +1286,50 @@
       if (sysPrompt) messages.push({ role: 'system', content: sysPrompt });
       messages.push({ role: 'user', content: userPrompt });
 
+      const payload = {
+        model,
+        messages,
+        stream,
+        routing_strategy: strategy
+      };
+      if (jsonMode) {
+        payload.response_format = { type: 'json_object' };
+      }
+
+      const extraHeaders = {
+        'Content-Type': 'application/json',
+        'X-Routing-Strategy': strategy
+      };
+      if (hedgeEnabled) {
+        extraHeaders['X-Hedge-Enabled'] = 'true';
+      }
+
       outputBox.textContent = '';
-      outputMeta.textContent = `Streaming from ${model}...`;
+      outputMeta.textContent = `Dispatching to ${model} (${strategy})...`;
       sendBtn.disabled = true;
 
       const startTime = performance.now();
 
       try {
-        const response = await fetch('/v1/chat/completions', {
+        const response = await apiFetch('/v1/chat/completions', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model, messages, stream })
+          headers: extraHeaders,
+          body: JSON.stringify(payload)
         });
+
+        if (!response.ok) {
+          const errPayload = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
+          outputBox.textContent = JSON.stringify(errPayload, null, 2);
+          outputMeta.textContent = `Request failed (HTTP ${response.status})`;
+          return;
+        }
 
         const servedModel = response.headers.get('X-Served-By-Model') || model;
         const costUsd = response.headers.get('X-Token-Cost-USD') || '0.00';
+        const cacheStatus = response.headers.get('X-Cache') || 'MISS';
+        const routingTier = response.headers.get('X-Routing-Tier');
+        const hedged = response.headers.get('X-Hedged');
+        const cascade = response.headers.get('X-Cascade-Applied');
         const fallback = response.headers.get('X-Fallback-Applied');
 
         if (stream) {
@@ -577,11 +1357,21 @@
           }
         } else {
           const data = await response.json();
-          outputBox.textContent = data.choices[0]?.message?.content || JSON.stringify(data, null, 2);
+          outputBox.textContent = data.choices?.[0]?.message?.content || JSON.stringify(data, null, 2);
         }
 
         const elapsed = Math.round(performance.now() - startTime);
-        outputMeta.textContent = `Completed in ${elapsed}ms | Model: ${servedModel} | Cost: $${costUsd}${fallback ? ' (Fallback Triggered)' : ''}`;
+        const badges = [
+          `Completed in ${elapsed}ms`,
+          `Model: ${servedModel}`,
+          `Cache: ${cacheStatus}`,
+          `Cost: $${costUsd}`
+        ];
+        if (routingTier) badges.push(`Tier: ${routingTier}`);
+        if (hedged === 'true') badges.push('Hedged');
+        if (cascade === 'true') badges.push('Cascade');
+        if (fallback) badges.push('Fallback');
+        outputMeta.textContent = badges.join(' | ');
       } catch (err) {
         outputBox.textContent = 'Error: ' + err.message;
       } finally {
@@ -591,9 +1381,39 @@
       }
     }
 
-    refreshTelemetry();
-    loadModels();
-    loadTraces();
+    document.getElementById('traces-table').addEventListener('click', (ev) => {
+      const btn = ev.target.closest('.replay-trace-btn');
+      if (!btn) return;
+      openReplayModal(btn.getAttribute('data-trace-id'), btn.getAttribute('data-trace-model'));
+    });
+
+    document.getElementById('keys-table').addEventListener('click', (ev) => {
+      const btn = ev.target.closest('.revoke-key-btn');
+      if (!btn) return;
+      revokeVirtualKey(btn.getAttribute('data-key-id'));
+    });
+
+    document.getElementById('replay-modal').addEventListener('click', (ev) => {
+      if (ev.target.id === 'replay-modal') closeReplayModal();
+    });
+
+    function refreshAll() {
+      refreshTelemetry();
+      loadModels();
+      loadTraces();
+      loadKeys();
+      loadProtocolPlane();
+    }
+
+    (function initAuthInput() {
+      const stored = getStoredToken();
+      if (stored) {
+        document.getElementById('auth-token-input').value = stored;
+      }
+      updateAuthBadge();
+    })();
+
+    refreshAll();
     setInterval(refreshTelemetry, 5000);
     setInterval(loadTraces, 10000);
   </script>

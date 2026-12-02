@@ -1,7 +1,7 @@
-// Gateway Telemetry & Performance Metrics Collector
+// Gateway Telemetry & Performance Metrics Collector (O(1) Circular Ring Buffer)
 
 class MetricsCollector {
-  constructor() {
+  constructor(options = {}) {
     this.startTime = Date.now();
     this.requests = {
       total: 0,
@@ -10,14 +10,46 @@ class MetricsCollector {
       clientError: 0,
       serverError: 0
     };
-    this.latencies = [];
-    this.maxLatencyHistory = 500;
+    this.maxLatencyHistory = options.maxLatencyHistory || 500;
+    this.latencies = new Float64Array(this.maxLatencyHistory);
+    this.latencyWriteIndex = 0;
+    this.latencyCount = 0;
+    this.latencySum = 0;
+
     this.tokens = {
       prompt: 0,
       completion: 0,
       total: 0,
-      total_cost_usd: 0
+      total_cost_usd: 0,
+      cost_saved_usd: 0
     };
+
+    this.cacheTiers = {
+      exact: 0,
+      semantic: 0,
+      miss: 0
+    };
+
+    this.routing = {
+      hedgesTriggered: 0,
+      hedgesWon: 0,
+      cascades: 0
+    };
+
+    this.governance = {
+      loopsBlocked: 0
+    };
+  }
+
+  _recordLatency(durationMs) {
+    if (this.latencyCount >= this.maxLatencyHistory) {
+      this.latencySum -= this.latencies[this.latencyWriteIndex];
+    } else {
+      this.latencyCount++;
+    }
+    this.latencies[this.latencyWriteIndex] = durationMs;
+    this.latencySum += durationMs;
+    this.latencyWriteIndex = (this.latencyWriteIndex + 1) % this.maxLatencyHistory;
   }
 
   middleware() {
@@ -31,12 +63,9 @@ class MetricsCollector {
         if (settled) return;
         settled = true;
         this.requests.active = Math.max(0, this.requests.active - 1);
-        const duration = Date.now() - start;
+        const duration = Math.max(0, Date.now() - start);
 
-        if (this.latencies.length >= this.maxLatencyHistory) {
-          this.latencies.shift();
-        }
-        this.latencies.push(duration);
+        this._recordLatency(duration);
 
         if (res.statusCode >= 200 && res.statusCode < 400) {
           this.requests.success++;
@@ -63,27 +92,69 @@ class MetricsCollector {
     }
   }
 
+  recordCacheTier(tier) {
+    const normalized = String(tier || '').toLowerCase();
+    if (normalized === 'exact') {
+      this.cacheTiers.exact++;
+    } else if (normalized === 'semantic') {
+      this.cacheTiers.semantic++;
+    } else if (normalized === 'miss') {
+      this.cacheTiers.miss++;
+    }
+  }
+
+  recordHedge(won = false) {
+    this.routing.hedgesTriggered++;
+    if (won) {
+      this.routing.hedgesWon++;
+    }
+  }
+
+  recordCascade() {
+    this.routing.cascades++;
+  }
+
+  recordLoopBlocked() {
+    this.governance.loopsBlocked++;
+  }
+
+  recordCostSavings(usd = 0) {
+    const numeric = Number(usd);
+    if (numeric > 0) {
+      this.tokens.cost_saved_usd = Number((this.tokens.cost_saved_usd + numeric).toFixed(6));
+    }
+  }
+
   getSnapshot() {
     const uptimeSec = Math.trunc((Date.now() - this.startTime) / 1000);
-    const avgLatency = this.latencies.length > 0
-      ? (this.latencies.reduce((a, b) => a + b, 0) / this.latencies.length).toFixed(2)
+    const avgLatency = this.latencyCount > 0
+      ? parseFloat((this.latencySum / this.latencyCount).toFixed(2))
       : 0;
 
     return {
       uptime_seconds: uptimeSec,
       requests: { ...this.requests },
       latency: {
-        avg_ms: parseFloat(avgLatency),
-        samples: this.latencies.length
+        avg_ms: avgLatency,
+        samples: this.latencyCount
       },
-      tokens: { ...this.tokens }
+      tokens: { ...this.tokens },
+      cache_tiers: { ...this.cacheTiers },
+      routing: { ...this.routing },
+      governance: { ...this.governance }
     };
   }
 
   reset() {
     this.requests = { total: 0, active: 0, success: 0, clientError: 0, serverError: 0 };
-    this.latencies = [];
-    this.tokens = { prompt: 0, completion: 0, total: 0, total_cost_usd: 0 };
+    this.latencies.fill(0);
+    this.latencyWriteIndex = 0;
+    this.latencyCount = 0;
+    this.latencySum = 0;
+    this.tokens = { prompt: 0, completion: 0, total: 0, total_cost_usd: 0, cost_saved_usd: 0 };
+    this.cacheTiers = { exact: 0, semantic: 0, miss: 0 };
+    this.routing = { hedgesTriggered: 0, hedgesWon: 0, cascades: 0 };
+    this.governance = { loopsBlocked: 0 };
   }
 }
 

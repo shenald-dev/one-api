@@ -16,17 +16,14 @@ class EmbeddingsEngine extends BaseProvider {
    */
   generateLocalEmbedding(text, dimensions = 1536) {
     const vector = new Float32Array(dimensions);
-    // Use multi-seed crypto hashing for deterministic pseudo-random vector
     for (let i = 0; i < dimensions; i += 8) {
       const hash = crypto.createHash('sha256').update(`${text}:${i}`).digest();
       for (let j = 0; j < 8 && i + j < dimensions; j++) {
-        // Map 4 bytes to float between -1 and 1
         const intVal = hash.readInt32LE(j * 4);
         vector[i + j] = intVal / 2147483648.0;
       }
     }
 
-    // L2 Normalize
     let norm = 0;
     for (let i = 0; i < dimensions; i++) {
       norm += vector[i] * vector[i];
@@ -39,10 +36,13 @@ class EmbeddingsEngine extends BaseProvider {
     return Array.from(vector);
   }
 
-  async createEmbeddings(params) {
+  async createEmbeddings(params, options = {}) {
     const { model = 'text-embedding-3-small', input, dimensions } = params;
+    const externalSignal = this.resolveSignal(options, params);
+    if (externalSignal?.aborted) {
+      throw this.createAbortError(externalSignal);
+    }
 
-    // Normalize input to array of strings
     const inputs = Array.isArray(input) ? input : [input];
     let totalTokens = 0;
     for (const item of inputs) {
@@ -53,7 +53,7 @@ class EmbeddingsEngine extends BaseProvider {
     if (this.openaiConfig.apiKey && (model.startsWith('text-embedding-') || model.startsWith('openai/'))) {
       const cleanModel = model.replace(/^openai\//, '');
       const url = `${this.openaiConfig.baseUrl}/embeddings`;
-      const { signal, cleanup } = this.createRequestSignal();
+      const { signal, cleanup } = this.createRequestSignal(externalSignal);
 
       try {
         const response = await fetch(url, {
@@ -73,8 +73,10 @@ class EmbeddingsEngine extends BaseProvider {
         if (response.ok) {
           return await response.json();
         }
-      } catch {
-        // Fall through to local fallback
+      } catch (err) {
+        if (externalSignal?.aborted || err?.name === 'AbortError') {
+          throw err;
+        }
       } finally {
         cleanup();
       }
@@ -83,8 +85,8 @@ class EmbeddingsEngine extends BaseProvider {
     // 2. Google Gemini Upstream
     if (this.geminiConfig.apiKey && (model.startsWith('models/embedding-') || model.includes('gemini') || model.includes('text-embedding-004'))) {
       const targetModel = model.replace(/^(google|gemini)\//, '') || 'text-embedding-004';
-      const url = `${this.geminiConfig.baseUrl}/models/${targetModel}:batchEmbedContents?key=${this.geminiConfig.apiKey}`;
-      const { signal, cleanup } = this.createRequestSignal();
+      const url = `${this.geminiConfig.baseUrl}/models/${targetModel}:batchEmbedContents`;
+      const { signal, cleanup } = this.createRequestSignal(externalSignal);
 
       try {
         const requests = inputs.map((text) => ({
@@ -94,7 +96,10 @@ class EmbeddingsEngine extends BaseProvider {
 
         const response = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': this.geminiConfig.apiKey
+          },
           body: JSON.stringify({ requests }),
           signal
         });
@@ -117,11 +122,17 @@ class EmbeddingsEngine extends BaseProvider {
             }
           };
         }
-      } catch {
-        // Fall through to local fallback
+      } catch (err) {
+        if (externalSignal?.aborted || err?.name === 'AbortError') {
+          throw err;
+        }
       } finally {
         cleanup();
       }
+    }
+
+    if (externalSignal?.aborted) {
+      throw this.createAbortError(externalSignal);
     }
 
     // 3. Local Deterministic Fallback

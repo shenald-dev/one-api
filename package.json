@@ -1,7 +1,7 @@
 {
   "name": "@shenald/one-api",
-  "version": "3.0.0",
-  "description": "One API to rule them all. Universal Edge LLM Gateway & Distributed Agent Runtime for 20+ providers. Native MCP Server, SSE streaming, hybrid semantic cache, deterministic flight recorder & zero config.",
+  "version": "4.0.0",
+  "description": "One API to rule them all. Universal Edge LLM Gateway & Distributed Agent Runtime for 20+ providers with MCP 2025-11-25 Streamable HTTP, Agent2Agent (A2A), Adaptive Bandit Routing, SimHash LSH Semantic Cache, Scoped Virtual Keys, Structured Output Enforcement & Deterministic Flight Recorder.",
   "main": "src/index.js",
   "bin": {
     "one-api": "bin/cli.js"
@@ -29,6 +29,17 @@
     "api-gateway",
     "model-context-protocol",
     "mcp-server",
+    "mcp-streamable-http",
+    "a2a",
+    "agent2agent",
+    "adaptive-routing",
+    "thompson-sampling",
+    "hedged-requests",
+    "simhash-lsh",
+    "virtual-keys",
+    "structured-outputs",
+    "opentelemetry",
+    "flight-recorder",
     "openai",
     "anthropic",
     "gemini",
