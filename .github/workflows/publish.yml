@@ -42,23 +42,41 @@ jobs:
           echo "Package: $PKG_NAME"
           echo "Local Version: $LOCAL_VER"
           echo "Already Published on NPM: $ALREADY_PUBLISHED"
+          echo "version=$LOCAL_VER" >> "$GITHUB_OUTPUT"
           if [ "$ALREADY_PUBLISHED" = "true" ] && [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
             echo "Version $LOCAL_VER is already published on npm. Skipping publish."
-            echo "should_publish=false" >> $GITHUB_OUTPUT
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
           else
-            echo "should_publish=true" >> $GITHUB_OUTPUT
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Publish to NPM
+        id: npm_publish
         if: steps.check_version.outputs.should_publish == 'true'
         run: |
-          OUTPUT=$(npm publish --access public 2>&1) || {
+          if OUTPUT=$(npm publish --access public 2>&1); then
+            echo "$OUTPUT"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
             if echo "$OUTPUT" | grep -q "previously published"; then
               echo "Version is already published on npm."
+              echo "published=false" >> "$GITHUB_OUTPUT"
             else
               echo "$OUTPUT"
               exit 1
             fi
-          }
+          fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Create GitHub Release
+        if: (steps.check_version.outputs.should_publish == 'true' && steps.npm_publish.outputs.published == 'true') || startsWith(github.ref, 'refs/tags/v')
+        run: |
+          LOCAL_VER="${{ steps.check_version.outputs.version }}"
+          if gh release view "v${LOCAL_VER}" >/dev/null 2>&1; then
+            echo "GitHub Release v${LOCAL_VER} already exists. Skipping."
+          else
+            gh release create "v${LOCAL_VER}" --target "${GITHUB_SHA}" --title "one-api v${LOCAL_VER}" --generate-notes
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
