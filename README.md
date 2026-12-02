@@ -17,7 +17,7 @@
   [![MCP](https://img.shields.io/badge/MCP-Native%202024--11--05-blueviolet.svg)](https://modelcontextprotocol.io)
   [![Docker](https://img.shields.io/badge/Docker-Supported-blue.svg)](https://docker.com)
   [![License: GPL-3.0](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-  [![Tests](https://img.shields.io/badge/Tests-129%20Passing-brightgreen.svg)]()
+  [![Tests](https://img.shields.io/badge/Tests-139%20Passing-brightgreen.svg)]()
 </div>
 
 ---
@@ -25,7 +25,7 @@
 ## 📑 Table of Contents
 - [✨ Overview](#-overview)
 - [⚡ Quick Start & Instant Run](#-quick-start--instant-run)
-- [🚀 Breakthrough v3.0 Architecture & Innovations](#-breakthrough-v30-architecture--innovations)
+- [🚀 v3.0 Architecture & Innovations](#-v30-architecture--innovations)
 - [🧠 Supported Providers](#-supported-providers)
 - [🏗️ System Architecture](#️-system-architecture)
 - [📊 Empirical Performance Benchmarks](#-empirical-performance-benchmarks)
@@ -222,7 +222,7 @@ Measured on Node.js v22 (x64) with 51,000+ continuous operations (`npm run bench
 | **Neuro-Symbolic Guardrails** | Processing Speed | 1.2 MB/s | **48.28 MB/s** | **40x Throughput** |
 | **Flight Recorder Ingestion** | Ring Buffer Latency | N/A | **0.40 µs / trace** | **< 1µs Zero Allocation** |
 | **MCP Message Dispatch** | JSON-RPC 2.0 Call | N/A | **4.10 µs** | **198,057 calls/s** |
-| **Automated Test Gauntlet** | Passing Suites | 91 tests | **114 tests** | **100% Pass / 0 Regressions** |
+| **Automated Test Gauntlet** | Passing Suites | 91 tests | **139 tests** | **100% Pass / 0 Regressions** |
 
 ---
 
@@ -489,7 +489,7 @@ print(response.choices[0].message.content)
 ## 🧪 Development & Testing
 
 ```bash
-# Run the complete test gauntlet (114 passing tests)
+# Run the complete test gauntlet (139 passing tests)
 npm test
 
 # Run empirical latency and throughput benchmarks

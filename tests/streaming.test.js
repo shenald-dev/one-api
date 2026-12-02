@@ -44,3 +44,32 @@ test('POST /v1/chat/completions supports streaming SSE', async () => {
   assert.ok(parsedChunksCount > 0, 'Should have received multiple chunks');
   assert.ok(receivedContent.length > 0, 'Should have accumulated stream content');
 });
+
+test('POST /v1/chat/completions emits SSE error payload and [DONE] when stream fails mid-flight', async () => {
+  const registry = require('../src/providers');
+  const { circuitBreaker } = require('../src/engine/resilience');
+  const origStream = registry.fallbackProvider.stream;
+  registry.fallbackProvider.stream = async () => {
+    const err = new Error('Simulated upstream stream failure');
+    err.status = 502;
+    err.code = 'upstream_stream_error';
+    throw err;
+  };
+
+  try {
+    const res = await request(app)
+      .post('/v1/chat/completions')
+      .send({
+        model: 'gpt-4o',
+        messages: [{ role: 'user', content: 'Trigger stream failure' }],
+        stream: true
+      })
+      .expect(200);
+
+    assert.ok(res.text.includes('Simulated upstream stream failure'));
+    assert.ok(res.text.includes('data: [DONE]'));
+  } finally {
+    registry.fallbackProvider.stream = origStream;
+    circuitBreaker.reset();
+  }
+});

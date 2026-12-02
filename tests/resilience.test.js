@@ -50,6 +50,31 @@ test('CircuitBreaker: probe in HALF_OPEN resets upon consecutive successes', asy
   assert.strictEqual(status[p].failures, 0);
 });
 
+test('CircuitBreaker: failed probe in HALF_OPEN resets successCount and requires 2 fresh successes', async () => {
+  const cb = new CircuitBreaker({ failureThreshold: 2, resetTimeoutMs: 25 });
+  const p = 'flaky-upstream';
+
+  cb.recordFailure(p, { status: 500 });
+  cb.recordFailure(p, { status: 500 });
+  assert.strictEqual(cb.isOpen(p), true);
+
+  await new Promise((r) => setTimeout(r, 35));
+  assert.strictEqual(cb.isOpen(p), false); // HALF_OPEN
+
+  // One success, then a failure before closing
+  cb.recordSuccess(p);
+  cb.recordFailure(p, { status: 502 });
+  assert.strictEqual(cb.isOpen(p), true);
+
+  // Wait again for HALF_OPEN: must require 2 consecutive successes, not 1
+  await new Promise((r) => setTimeout(r, 35));
+  assert.strictEqual(cb.isOpen(p), false);
+  cb.recordSuccess(p);
+  assert.strictEqual(cb.getStatus()[p].state, 'HALF_OPEN');
+  cb.recordSuccess(p);
+  assert.strictEqual(cb.getStatus()[p].state, 'CLOSED');
+});
+
 test('retryWithBackoff: retries transient errors and succeeds', async () => {
   let attempts = 0;
   const result = await retryWithBackoff(

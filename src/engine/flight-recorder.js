@@ -281,7 +281,10 @@ class FlightRecorder {
       res.setHeader('X-Request-Id', clientReqId);
       res.setHeader('traceparent', traceparent);
 
-      res.on('finish', () => {
+      let recorded = false;
+      const finalizeTrace = () => {
+        if (recorded) return;
+        recorded = true;
         const ctx = req.flightContext;
         ctx.spans.total_ms = Math.max(0, Date.now() - ctx.startTime);
 
@@ -309,7 +312,10 @@ class FlightRecorder {
           tokens: ctx.tokens,
           error: ctx.error
         });
-      });
+      };
+
+      res.on('finish', finalizeTrace);
+      res.on('close', finalizeTrace);
 
       next();
     };

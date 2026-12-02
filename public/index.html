@@ -427,6 +427,15 @@
   </div>
 
   <script>
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     async function refreshTelemetry() {
       try {
         const res = await fetch('/v1/metrics');
@@ -459,15 +468,22 @@
             ? (t.cache_type === 'SEMANTIC' ? '<span class="tag tag-cache-semantic">SEMANTIC</span>' : '<span class="tag tag-cache-exact">EXACT</span>')
             : '<span class="tag" style="color: var(--text-muted);">MISS</span>';
           const statusColor = t.status < 400 ? 'var(--green)' : 'var(--red)';
+          const safeTraceId = escapeHtml((t.trace_id || '').slice(0, 12));
+          const safeModel = escapeHtml(t.resolved_model || t.model || '-');
+          const safeProvider = escapeHtml(t.provider || 'local');
+          const safeTotalMs = escapeHtml(t.spans?.total_ms || 0);
+          const safeTtft = t.spans?.ttft_ms ? escapeHtml(t.spans.ttft_ms) + 'ms' : '-';
+          const safeStatus = escapeHtml(t.status);
+          const safeCost = escapeHtml((t.tokens?.cost_usd || 0).toFixed(5));
           tr.innerHTML = `
-            <td><code>${(t.trace_id || '').slice(0, 12)}...</code></td>
-            <td><strong>${t.resolved_model || t.model || '-'}</strong></td>
-            <td><span class="tag">${t.provider || 'local'}</span></td>
-            <td>${t.spans?.total_ms || 0}ms</td>
-            <td>${t.spans?.ttft_ms ? t.spans.ttft_ms + 'ms' : '-'}</td>
-            <td><span style="color: ${statusColor}; font-weight: 600;">${t.status}</span></td>
+            <td><code>${safeTraceId}...</code></td>
+            <td><strong>${safeModel}</strong></td>
+            <td><span class="tag">${safeProvider}</span></td>
+            <td>${safeTotalMs}ms</td>
+            <td>${safeTtft}</td>
+            <td><span style="color: ${statusColor}; font-weight: 600;">${safeStatus}</span></td>
             <td>${cacheTag}</td>
-            <td>$${(t.tokens?.cost_usd || 0).toFixed(5)}</td>
+            <td>$${safeCost}</td>
           `;
           tbody.appendChild(tr);
         }
@@ -484,10 +500,13 @@
         for (const m of data.data) {
           const tr = document.createElement('tr');
           const isAlias = m.is_alias;
+          const safeId = escapeHtml(m.id);
+          const safeOwner = escapeHtml(m.owned_by);
+          const safeTarget = escapeHtml(m.target_model);
           tr.innerHTML = `
-            <td><code>${m.id}</code></td>
-            <td><span class="tag ${isAlias ? 'tag-alias' : ''}">${m.owned_by}</span></td>
-            <td>${isAlias ? 'Virtual Alias ➔ ' + m.target_model : (m.id.includes('embedding') ? 'Embedding Vector' : 'Chat Completion')}</td>
+            <td><code>${safeId}</code></td>
+            <td><span class="tag ${isAlias ? 'tag-alias' : ''}">${safeOwner}</span></td>
+            <td>${isAlias ? 'Virtual Alias ➔ ' + safeTarget : (m.id.includes('embedding') ? 'Embedding Vector' : 'Chat Completion')}</td>
             <td><span style="color: var(--green);">● Active</span></td>
           `;
           tbody.appendChild(tr);

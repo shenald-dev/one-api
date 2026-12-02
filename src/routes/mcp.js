@@ -33,7 +33,15 @@ async function handleMcpJsonRpc(req, res) {
   if (response && sseClients.size > 0 && body.method && body.method.startsWith('notifications/')) {
     const chunk = `event: message\ndata: ${JSON.stringify(response)}\n\n`;
     for (const client of sseClients) {
-      client.write(chunk);
+      if (client.writableEnded) {
+        sseClients.delete(client);
+        continue;
+      }
+      try {
+        client.write(chunk);
+      } catch {
+        sseClients.delete(client);
+      }
     }
   }
 

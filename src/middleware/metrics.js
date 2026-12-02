@@ -26,8 +26,11 @@ class MetricsCollector {
       this.requests.active++;
       const start = Date.now();
 
-      res.on('finish', () => {
-        this.requests.active--;
+      let settled = false;
+      const finalize = () => {
+        if (settled) return;
+        settled = true;
+        this.requests.active = Math.max(0, this.requests.active - 1);
         const duration = Date.now() - start;
 
         if (this.latencies.length >= this.maxLatencyHistory) {
@@ -42,7 +45,10 @@ class MetricsCollector {
         } else if (res.statusCode >= 500) {
           this.requests.serverError++;
         }
-      });
+      };
+
+      res.on('finish', finalize);
+      res.on('close', finalize);
 
       next();
     };

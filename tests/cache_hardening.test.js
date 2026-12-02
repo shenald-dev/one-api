@@ -103,3 +103,46 @@ test('Cache Hardening: HTTP cache hit sets X-Served-By-Model and X-Token-Cost-US
     config.cache.enabled = origCacheEnabled;
   }
 });
+
+test('Cache Hardening: Tier 2 semantic cache isolates different tools and system contexts', async () => {
+  const config = require('../src/config.js');
+  const origCacheEnabled = config.cache.enabled;
+  config.cache.enabled = true;
+
+  try {
+    const prompt = 'Calculate the total tax for order 42 right now ' + Date.now();
+    const tools = [
+      {
+        type: 'function',
+        function: { name: 'calc_tax', parameters: { type: 'object', properties: { id: { type: 'number' } } } }
+      }
+    ];
+
+    const res1 = await request(app)
+      .post('/v1/chat/completions')
+      .send({
+        model: 'gpt-4o',
+        temperature: 0,
+        messages: [{ role: 'user', content: prompt }],
+        tools,
+        tool_choice: 'required'
+      });
+    assert.strictEqual(res1.status, 200);
+    assert.strictEqual(res1.headers['x-cache'], 'MISS');
+    assert.ok(res1.body.choices[0].message.tool_calls);
+
+    // Same user prompt but WITHOUT tools must NOT hit Tier 2 semantic entry with tool_calls
+    const res2 = await request(app)
+      .post('/v1/chat/completions')
+      .send({
+        model: 'gpt-4o',
+        temperature: 0,
+        messages: [{ role: 'user', content: prompt + ' please' }]
+      });
+    assert.strictEqual(res2.status, 200);
+    assert.strictEqual(res2.headers['x-cache'], 'MISS');
+    assert.ok(!res2.body.choices[0].message.tool_calls);
+  } finally {
+    config.cache.enabled = origCacheEnabled;
+  }
+});

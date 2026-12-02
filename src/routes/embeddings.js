@@ -15,7 +15,7 @@ async function handleEmbeddings(req, res, next) {
     });
   }
 
-  if (body.dimensions !== undefined && (typeof body.dimensions !== 'number' || body.dimensions > 10000 || body.dimensions < 1)) {
+  if (body.dimensions !== undefined && (!Number.isInteger(body.dimensions) || body.dimensions > 10000 || body.dimensions < 1)) {
     return res.status(400).json({
       error: {
         message: "Invalid 'dimensions'. Must be an integer between 1 and 10000.",

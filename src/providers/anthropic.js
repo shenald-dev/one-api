@@ -153,36 +153,41 @@ class AnthropicProvider extends BaseProvider {
     }
 
     const apiKey = this.keyPool.getNextKey();
-    const response = await fetch(`${this.baseUrl}/messages`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': this.apiVersion
-      },
-      body: JSON.stringify(body)
-    });
+    const { signal, cleanup } = this.createRequestSignal();
+    let data;
+    try {
+      const response = await fetch(`${this.baseUrl}/messages`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': this.apiVersion
+        },
+        body: JSON.stringify(body),
+        signal
+      });
 
-    if (!response.ok) {
-      this.keyPool.recordFailure(apiKey, response.status);
-      const errText = await response.text();
-      let errJson;
-      try { errJson = JSON.parse(errText); } catch (_) {}
-      const msg = errJson?.error?.message || errText || `Anthropic API error (${response.status})`;
-      const error = new Error(msg);
-      error.status = response.status;
-      throw error;
+      if (!response.ok) {
+        this.keyPool.recordFailure(apiKey, response.status);
+        const errText = await response.text();
+        let errJson;
+        try { errJson = JSON.parse(errText); } catch (_) {}
+        const msg = errJson?.error?.message || errText || `Anthropic API error (${response.status})`;
+        const error = new Error(msg);
+        error.status = response.status;
+        throw error;
+      }
+
+      this.keyPool.recordSuccess(apiKey);
+      data = await response.json();
+    } finally {
+      cleanup();
     }
-
-    this.keyPool.recordSuccess(apiKey);
-    const data = await response.json();
 
     // Check for text content and tool calls
-    let textContent = '';
-    const textPart = data.content?.find((p) => p.type === 'text');
-    if (textPart) {
-      textContent = textPart.text || '';
-    }
+    const textContent = Array.isArray(data.content)
+      ? data.content.filter((p) => p.type === 'text').map((p) => p.text || '').join('')
+      : '';
 
     const toolCalls = extractAnthropicToolCalls(data.content);
     const finishReason = toolCalls ? 'tool_calls' : this.mapStopReason(data.stop_reason);
@@ -236,104 +241,110 @@ class AnthropicProvider extends BaseProvider {
     }
 
     const apiKey = this.keyPool.getNextKey();
-    const response = await fetch(`${this.baseUrl}/messages`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': this.apiVersion
-      },
-      body: JSON.stringify(body),
-      signal
-    });
+    const { signal: reqSignal, clearTimer, cleanup } = this.createRequestSignal(signal);
+    try {
+      const response = await fetch(`${this.baseUrl}/messages`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': this.apiVersion
+        },
+        body: JSON.stringify(body),
+        signal: reqSignal
+      });
+      clearTimer();
 
-    if (!response.ok) {
-      this.keyPool.recordFailure(apiKey, response.status);
-      const errText = await response.text();
-      const error = new Error(`Anthropic stream error: ${errText}`);
-      error.status = response.status;
-      throw error;
-    }
-
-    this.keyPool.recordSuccess(apiKey);
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let promptTokens = 0;
-    let completionTokens = 0;
-    let currentToolCall = null;
-
-    // Send initial role chunk
-    onChunk(formatOpenAIChunk(id, model, '', null));
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop();
-
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed || !trimmed.startsWith('data: ')) continue;
-        const jsonStr = trimmed.slice(6);
-        if (jsonStr === '[DONE]') continue;
-
-        try {
-          const event = JSON.parse(jsonStr);
-          if (event.type === 'message_start' && event.message?.usage) {
-            promptTokens = event.message.usage.input_tokens || 0;
-          } else if (event.type === 'content_block_start' && event.content_block?.type === 'tool_use') {
-            currentToolCall = {
-              id: event.content_block.id,
-              name: event.content_block.name
-            };
-          } else if (event.type === 'content_block_delta') {
-            if (event.delta?.type === 'text_delta') {
-              onChunk(formatOpenAIChunk(id, model, event.delta.text, null));
-            } else if (event.delta?.type === 'input_json_delta' && currentToolCall) {
-              const toolChunk = {
-                id: `chatcmpl-${id}`,
-                object: 'chat.completion.chunk',
-                created: Math.trunc(Date.now() / 1000),
-                model,
-                choices: [
-                  {
-                    index: 0,
-                    delta: {
-                      tool_calls: [
-                        {
-                          index: 0,
-                          id: currentToolCall.id,
-                          type: 'function',
-                          function: {
-                            name: currentToolCall.name,
-                            arguments: event.delta.partial_json || ''
-                          }
-                        }
-                      ]
-                    },
-                    finish_reason: null
-                  }
-                ]
-              };
-              onChunk(`data: ${JSON.stringify(toolChunk)}\n\n`);
-            }
-          } else if (event.type === 'message_delta') {
-            if (event.usage) {
-              completionTokens = event.usage.output_tokens || 0;
-            }
-            const finishReason = currentToolCall ? 'tool_calls' : this.mapStopReason(event.delta?.stop_reason);
-            const usage = {
-              prompt_tokens: promptTokens,
-              completion_tokens: completionTokens,
-              total_tokens: promptTokens + completionTokens
-            };
-            onChunk(formatOpenAIChunk(id, model, '', finishReason, usage));
-          }
-        } catch (_) {}
+      if (!response.ok) {
+        this.keyPool.recordFailure(apiKey, response.status);
+        const errText = await response.text();
+        const error = new Error(`Anthropic stream error: ${errText}`);
+        error.status = response.status;
+        throw error;
       }
+
+      this.keyPool.recordSuccess(apiKey);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let promptTokens = 0;
+      let completionTokens = 0;
+      let currentToolCall = null;
+
+      // Send initial role chunk
+      onChunk(formatOpenAIChunk(id, model, '', null));
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || !trimmed.startsWith('data: ')) continue;
+          const jsonStr = trimmed.slice(6);
+          if (jsonStr === '[DONE]') continue;
+
+          try {
+            const event = JSON.parse(jsonStr);
+            if (event.type === 'message_start' && event.message?.usage) {
+              promptTokens = event.message.usage.input_tokens || 0;
+            } else if (event.type === 'content_block_start' && event.content_block?.type === 'tool_use') {
+              currentToolCall = {
+                id: event.content_block.id,
+                name: event.content_block.name
+              };
+            } else if (event.type === 'content_block_delta') {
+              if (event.delta?.type === 'text_delta') {
+                onChunk(formatOpenAIChunk(id, model, event.delta.text, null));
+              } else if (event.delta?.type === 'input_json_delta' && currentToolCall) {
+                const toolChunk = {
+                  id: `chatcmpl-${id}`,
+                  object: 'chat.completion.chunk',
+                  created: Math.trunc(Date.now() / 1000),
+                  model,
+                  choices: [
+                    {
+                      index: 0,
+                      delta: {
+                        tool_calls: [
+                          {
+                            index: 0,
+                            id: currentToolCall.id,
+                            type: 'function',
+                            function: {
+                              name: currentToolCall.name,
+                              arguments: event.delta.partial_json || ''
+                            }
+                          }
+                        ]
+                      },
+                      finish_reason: null
+                    }
+                  ]
+                };
+                onChunk(`data: ${JSON.stringify(toolChunk)}\n\n`);
+              }
+            } else if (event.type === 'message_delta') {
+              if (event.usage) {
+                completionTokens = event.usage.output_tokens || 0;
+              }
+              const finishReason = currentToolCall ? 'tool_calls' : this.mapStopReason(event.delta?.stop_reason);
+              const usage = {
+                prompt_tokens: promptTokens,
+                completion_tokens: completionTokens,
+                total_tokens: promptTokens + completionTokens
+              };
+              onChunk(formatOpenAIChunk(id, model, '', finishReason, usage));
+            }
+          } catch (_) {}
+        }
+      }
+    } finally {
+      cleanup();
     }
   }
 }

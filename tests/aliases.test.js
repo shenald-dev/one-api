@@ -21,6 +21,13 @@ test('Aliases: registers dynamic custom aliases', () => {
   assert.strictEqual(aliasRegistry.resolve('my-agent-model'), 'claude-3-5-haiku-20241022');
 });
 
+test('Aliases: getAllAliases returns plain alias-to-target mapping', () => {
+  const map = aliasRegistry.getAllAliases();
+  assert.strictEqual(map.fast, 'gpt-4o-mini');
+  assert.strictEqual(map.smart, 'claude-3-5-sonnet-20241022');
+  assert.strictEqual(map.reasoning, 'deepseek-reasoner');
+});
+
 test('Aliases: POST /v1/chat/completions resolves virtual alias and serves request', async () => {
   const res = await request(app)
     .post('/v1/chat/completions')

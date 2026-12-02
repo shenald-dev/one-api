@@ -38,3 +38,11 @@ test('Dashboard: POST /v1/cache/clear empties in-memory cache', async () => {
   assert.strictEqual(res.body.ok, true);
   assert.strictEqual(res.body.message, 'Response cache cleared');
 });
+
+test('Dashboard: escapes dynamic trace and model values to prevent stored XSS', async () => {
+  const res = await request(app).get('/dashboard');
+  assert.strictEqual(res.statusCode, 200);
+  assert.ok(res.text.includes('function escapeHtml('));
+  assert.ok(res.text.includes('escapeHtml(t.resolved_model || t.model'));
+  assert.ok(res.text.includes('escapeHtml(m.id)'));
+});

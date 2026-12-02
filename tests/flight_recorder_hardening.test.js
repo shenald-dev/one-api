@@ -58,3 +58,17 @@ test('FlightRecorder Hardening: OpenTelemetry nanosecond timestamps are accurate
   assert.strictEqual(span.startTimeUnixNano, '1731737000123000000');
   assert.strictEqual(span.endTimeUnixNano, '1731737000138000000');
 });
+
+test('FlightRecorder Hardening: GET /v1/traces ignores non-numeric status query parameter', async () => {
+  await request(app)
+    .post('/v1/chat/completions')
+    .send({
+      model: 'gpt-4o',
+      messages: [{ role: 'user', content: 'Ensure at least one trace exists' }]
+    });
+
+  const res = await request(app).get('/v1/traces?status=not_a_number');
+  assert.strictEqual(res.status, 200);
+  assert.ok(Array.isArray(res.body.traces));
+  assert.ok(res.body.traces.length > 0);
+});

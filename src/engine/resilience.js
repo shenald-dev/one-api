@@ -27,6 +27,7 @@ class CircuitBreaker {
       const elapsed = Date.now() - circuit.lastFailureTime;
       if (elapsed > this.resetTimeoutMs) {
         circuit.state = 'HALF_OPEN';
+        circuit.successCount = 0;
         return false;
       }
       return true;
@@ -58,6 +59,7 @@ class CircuitBreaker {
     if (!isServerOrNetwork) return;
 
     circuit.failures++;
+    circuit.successCount = 0;
     circuit.lastFailureTime = Date.now();
 
     if (circuit.failures >= this.failureThreshold) {

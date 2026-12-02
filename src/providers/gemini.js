@@ -26,7 +26,10 @@ class GeminiProvider extends BaseProvider {
           : Array.isArray(msg.content)
             ? msg.content.map((p) => p.text || '').join('\n')
             : '';
-        systemInstruction = { parts: [{ text }] };
+        if (text) {
+          const prevText = systemInstruction?.parts?.[0]?.text;
+          systemInstruction = { parts: [{ text: prevText ? `${prevText}\n\n${text}` : text }] };
+        }
       } else if (msg.role === 'tool') {
         // Function / Tool response in Gemini
         let responseContent = {};
@@ -126,25 +129,32 @@ class GeminiProvider extends BaseProvider {
 
     const apiKey = this.keyPool.getNextKey();
     const url = `${this.baseUrl}/models/${targetModel}:generateContent?key=${apiKey}`;
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
+    const { signal, cleanup } = this.createRequestSignal();
+    let data;
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal
+      });
 
-    if (!response.ok) {
-      this.keyPool.recordFailure(apiKey, response.status);
-      const errText = await response.text();
-      let errJson;
-      try { errJson = JSON.parse(errText); } catch (_) {}
-      const msg = errJson?.error?.message || errText || `Gemini API error (${response.status})`;
-      const error = new Error(msg);
-      error.status = response.status;
-      throw error;
+      if (!response.ok) {
+        this.keyPool.recordFailure(apiKey, response.status);
+        const errText = await response.text();
+        let errJson;
+        try { errJson = JSON.parse(errText); } catch (_) {}
+        const msg = errJson?.error?.message || errText || `Gemini API error (${response.status})`;
+        const error = new Error(msg);
+        error.status = response.status;
+        throw error;
+      }
+
+      this.keyPool.recordSuccess(apiKey);
+      data = await response.json();
+    } finally {
+      cleanup();
     }
-
-    this.keyPool.recordSuccess(apiKey);
-    const data = await response.json();
     const candidate = data.candidates?.[0];
     const textPart = candidate?.content?.parts?.find((p) => p.text);
     const content = textPart?.text || '';
@@ -206,67 +216,75 @@ class GeminiProvider extends BaseProvider {
 
     const apiKey = this.keyPool.getNextKey();
     const url = `${this.baseUrl}/models/${targetModel}:streamGenerateContent?alt=sse&key=${apiKey}`;
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal
-    });
+    const { signal: reqSignal, clearTimer, cleanup } = this.createRequestSignal(signal);
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: reqSignal
+      });
+      clearTimer();
 
-    if (!response.ok) {
-      this.keyPool.recordFailure(apiKey, response.status);
-      const errText = await response.text();
-      const error = new Error(`Gemini stream error: ${errText}`);
-      error.status = response.status;
-      throw error;
-    }
-
-    this.keyPool.recordSuccess(apiKey);
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let totalPromptTokens = 0;
-    let totalCompletionTokens = 0;
-
-    onChunk(formatOpenAIChunk(id, model, '', null));
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop();
-
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed || !trimmed.startsWith('data: ')) continue;
-        const jsonStr = trimmed.slice(6);
-
-        try {
-          const chunkData = JSON.parse(jsonStr);
-          const candidate = chunkData.candidates?.[0];
-          const text = candidate?.content?.parts?.[0]?.text;
-
-          if (chunkData.usageMetadata) {
-            totalPromptTokens = chunkData.usageMetadata.promptTokenCount || totalPromptTokens;
-            totalCompletionTokens = chunkData.usageMetadata.candidatesTokenCount || totalCompletionTokens;
-          }
-
-          if (text) {
-            onChunk(formatOpenAIChunk(id, model, text, null));
-          }
-
-          if (candidate?.finishReason) {
-            const usage = {
-              prompt_tokens: totalPromptTokens,
-              completion_tokens: totalCompletionTokens,
-              total_tokens: totalPromptTokens + totalCompletionTokens
-            };
-            onChunk(formatOpenAIChunk(id, model, '', 'stop', usage));
-          }
-        } catch (_) {}
+      if (!response.ok) {
+        this.keyPool.recordFailure(apiKey, response.status);
+        const errText = await response.text();
+        const error = new Error(`Gemini stream error: ${errText}`);
+        error.status = response.status;
+        throw error;
       }
+
+      this.keyPool.recordSuccess(apiKey);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let totalPromptTokens = 0;
+      let totalCompletionTokens = 0;
+
+      onChunk(formatOpenAIChunk(id, model, '', null));
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || !trimmed.startsWith('data: ')) continue;
+          const jsonStr = trimmed.slice(6);
+
+          try {
+            const chunkData = JSON.parse(jsonStr);
+            const candidate = chunkData.candidates?.[0];
+            const text = Array.isArray(candidate?.content?.parts)
+              ? candidate.content.parts.map((p) => p.text || '').join('')
+              : '';
+
+            if (chunkData.usageMetadata) {
+              totalPromptTokens = chunkData.usageMetadata.promptTokenCount || totalPromptTokens;
+              totalCompletionTokens = chunkData.usageMetadata.candidatesTokenCount || totalCompletionTokens;
+            }
+
+            if (text) {
+              onChunk(formatOpenAIChunk(id, model, text, null));
+            }
+
+            if (candidate?.finishReason) {
+              const usage = {
+                prompt_tokens: totalPromptTokens,
+                completion_tokens: totalCompletionTokens,
+                total_tokens: totalPromptTokens + totalCompletionTokens
+              };
+              onChunk(formatOpenAIChunk(id, model, '', 'stop', usage));
+            }
+          } catch (_) {}
+        }
+      }
+    } finally {
+      cleanup();
     }
   }
 }

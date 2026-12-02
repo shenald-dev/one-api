@@ -83,3 +83,17 @@ test('Embeddings: POST /v1/embeddings rejects excessive dimensions to prevent Do
   assert.strictEqual(res.body.error.param, 'dimensions');
   assert.strictEqual(res.body.error.code, 'invalid_parameter');
 });
+
+test('Embeddings: POST /v1/embeddings rejects non-integer dimensions', async () => {
+  const res = await request(app)
+    .post('/v1/embeddings')
+    .send({
+      model: 'text-embedding-3-small',
+      input: 'Universal Edge LLM Gateway',
+      dimensions: 12.5
+    });
+
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(res.body.error.param, 'dimensions');
+  assert.strictEqual(res.body.error.code, 'invalid_parameter');
+});

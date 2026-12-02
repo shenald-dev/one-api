@@ -1,10 +1,12 @@
 // Universal Embeddings Provider Engine (OpenAI, Gemini & Deterministic Zero-Config Local)
 const crypto = require('crypto');
 const config = require('../config');
+const BaseProvider = require('./base');
 const { estimateTextTokens } = require('../engine/tokenizer');
 
-class EmbeddingsEngine {
+class EmbeddingsEngine extends BaseProvider {
   constructor() {
+    super('embeddings');
     this.openaiConfig = config.providers.openai;
     this.geminiConfig = config.providers.gemini;
   }
@@ -51,6 +53,7 @@ class EmbeddingsEngine {
     if (this.openaiConfig.apiKey && (model.startsWith('text-embedding-') || model.startsWith('openai/'))) {
       const cleanModel = model.replace(/^openai\//, '');
       const url = `${this.openaiConfig.baseUrl}/embeddings`;
+      const { signal, cleanup } = this.createRequestSignal();
 
       try {
         const response = await fetch(url, {
@@ -63,7 +66,8 @@ class EmbeddingsEngine {
             model: cleanModel,
             input: inputs,
             ...(dimensions && { dimensions })
-          })
+          }),
+          signal
         });
 
         if (response.ok) {
@@ -71,6 +75,8 @@ class EmbeddingsEngine {
         }
       } catch {
         // Fall through to local fallback
+      } finally {
+        cleanup();
       }
     }
 
@@ -78,6 +84,7 @@ class EmbeddingsEngine {
     if (this.geminiConfig.apiKey && (model.startsWith('models/embedding-') || model.includes('gemini') || model.includes('text-embedding-004'))) {
       const targetModel = model.replace(/^(google|gemini)\//, '') || 'text-embedding-004';
       const url = `${this.geminiConfig.baseUrl}/models/${targetModel}:batchEmbedContents?key=${this.geminiConfig.apiKey}`;
+      const { signal, cleanup } = this.createRequestSignal();
 
       try {
         const requests = inputs.map((text) => ({
@@ -88,7 +95,8 @@ class EmbeddingsEngine {
         const response = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ requests })
+          body: JSON.stringify({ requests }),
+          signal
         });
 
         if (response.ok) {
@@ -111,6 +119,8 @@ class EmbeddingsEngine {
         }
       } catch {
         // Fall through to local fallback
+      } finally {
+        cleanup();
       }
     }
 

@@ -81,6 +81,28 @@ class ResponseCache {
     return crypto.createHash('sha256').update(payload).digest('hex');
   }
 
+  generateContextKey(messages, options = {}) {
+    const nonUserMessages = Array.isArray(messages)
+      ? messages
+          .filter((m) => m && m.role !== 'user')
+          .map((m) => ({
+            role: String(m.role || '').toLowerCase().trim(),
+            content: typeof m.content === 'string' ? m.content.trim() : m.content,
+            ...(m.tool_calls && { tool_calls: m.tool_calls }),
+            ...(m.tool_call_id && { tool_call_id: m.tool_call_id })
+          }))
+      : [];
+
+    const payload = JSON.stringify({
+      nonUserMessages,
+      max_tokens: options.max_tokens ?? null,
+      top_p: options.top_p ?? 1,
+      tools: options.tools || null,
+      tool_choice: options.tool_choice || null
+    });
+    return crypto.createHash('sha256').update(payload).digest('hex');
+  }
+
   extractPromptText(messages) {
     if (!Array.isArray(messages)) return '';
     return messages
@@ -119,6 +141,7 @@ class ResponseCache {
     // 2. Tier 2: Semantic Similarity Match
     if (this.semanticEnabled && promptText && (options.temperature === 0 || options.allowSemanticCache)) {
       const model = options.model;
+      const contextKey = options.contextKey ?? null;
       const queryShingles = extractShingles(promptText);
       const now = Date.now();
 
@@ -141,6 +164,7 @@ class ResponseCache {
         }
 
         if (model && item.model !== model) continue;
+        if (contextKey !== null && item.contextKey !== contextKey) continue;
 
         const sim = calculateJaccardSimilarity(queryShingles, item.shingles);
         if (sim >= this.semanticThreshold && sim > highestSimilarity) {
@@ -165,7 +189,7 @@ class ResponseCache {
     return null;
   }
 
-  set(key, value, ttlMs, promptText = '', model = null) {
+  set(key, value, ttlMs, promptText = '', model = null, contextKey = null) {
     if (this.map.has(key)) {
       this.map.delete(key);
       // Clean up previous semantic entry for this key to prevent duplicate indexing
@@ -193,7 +217,7 @@ class ResponseCache {
     if (this.semanticEnabled && promptText && typeof promptText === 'string') {
       const shingles = extractShingles(promptText);
       if (shingles.size > 0) {
-        this.semanticEntries.push({ key, model, shingles, expiresAt });
+        this.semanticEntries.push({ key, model, contextKey, shingles, expiresAt });
         if (this.semanticEntries.length > this.maxEntries) {
           this.semanticEntries.shift();
         }

@@ -29,28 +29,34 @@ class OpenAIProvider extends BaseProvider {
     };
 
     const apiKey = this.keyPool.getNextKey();
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`
-      },
-      body: JSON.stringify(body)
-    });
+    const { signal, cleanup } = this.createRequestSignal();
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`
+        },
+        body: JSON.stringify(body),
+        signal
+      });
 
-    if (!response.ok) {
-      this.keyPool.recordFailure(apiKey, response.status);
-      const errText = await response.text();
-      let errJson;
-      try { errJson = JSON.parse(errText); } catch (_) {}
-      const msg = errJson?.error?.message || errText || `Upstream ${this.name} error (${response.status})`;
-      const error = new Error(msg);
-      error.status = response.status;
-      throw error;
+      if (!response.ok) {
+        this.keyPool.recordFailure(apiKey, response.status);
+        const errText = await response.text();
+        let errJson;
+        try { errJson = JSON.parse(errText); } catch (_) {}
+        const msg = errJson?.error?.message || errText || `Upstream ${this.name} error (${response.status})`;
+        const error = new Error(msg);
+        error.status = response.status;
+        throw error;
+      }
+
+      this.keyPool.recordSuccess(apiKey);
+      return await response.json();
+    } finally {
+      cleanup();
     }
-
-    this.keyPool.recordSuccess(apiKey);
-    return await response.json();
   }
 
   async stream(params, onChunk, signal) {
@@ -70,47 +76,53 @@ class OpenAIProvider extends BaseProvider {
     };
 
     const apiKey = this.keyPool.getNextKey();
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`
-      },
-      body: JSON.stringify(body),
-      signal
-    });
+    const { signal: reqSignal, clearTimer, cleanup } = this.createRequestSignal(signal);
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`
+        },
+        body: JSON.stringify(body),
+        signal: reqSignal
+      });
+      clearTimer();
 
-    if (!response.ok) {
-      this.keyPool.recordFailure(apiKey, response.status);
-      const errText = await response.text();
-      const error = new Error(`Upstream ${this.name} stream error: ${errText}`);
-      error.status = response.status;
-      throw error;
-    }
+      if (!response.ok) {
+        this.keyPool.recordFailure(apiKey, response.status);
+        const errText = await response.text();
+        const error = new Error(`Upstream ${this.name} stream error: ${errText}`);
+        error.status = response.status;
+        throw error;
+      }
 
-    this.keyPool.recordSuccess(apiKey);
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
+      this.keyPool.recordSuccess(apiKey);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
 
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
 
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop(); // keep last incomplete line in buffer
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop(); // keep last incomplete line in buffer
 
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
-        if (trimmed.startsWith('data: ')) {
-          if (trimmed === 'data: [DONE]') {
-            return;
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+          if (trimmed.startsWith('data: ')) {
+            if (trimmed === 'data: [DONE]') {
+              return;
+            }
+            onChunk(`${trimmed}\n\n`);
           }
-          onChunk(`${trimmed}\n\n`);
         }
       }
+    } finally {
+      cleanup();
     }
   }
 }

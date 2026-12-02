@@ -48,6 +48,14 @@ class ModelAliasRegistry {
     });
   }
 
+  getAllAliases() {
+    const result = {};
+    for (const [alias, data] of this.aliases.entries()) {
+      result[alias] = data.target;
+    }
+    return result;
+  }
+
   getAll() {
     const result = [];
     for (const [alias, data] of this.aliases.entries()) {

@@ -120,6 +120,7 @@ async function handleChatCompletions(req, res, next) {
   const id = reqIdPrefix + (reqIdCounter++);
   const isStream = Boolean(body.stream);
   const promptText = cache.extractPromptText(messages);
+  const contextKey = cache.generateContextKey(messages, body);
 
   // Cache Check
   if (config.cache.enabled && !isStream && req.headers['x-cache-bypass'] !== 'true') {
@@ -127,6 +128,7 @@ async function handleChatCompletions(req, res, next) {
     const cacheKey = cache.generateKey(resolvedModel, messages, body);
     const cachedEntry = cache.getWithMeta(cacheKey, promptText, {
       model: resolvedModel,
+      contextKey,
       temperature: body.temperature,
       allowSemanticCache: req.headers['x-allow-semantic-cache'] === 'true' || body.temperature === 0
     });
@@ -237,6 +239,14 @@ async function handleChatCompletions(req, res, next) {
         if (req.flightContext) {
           req.flightContext.error = { code: streamErr.code || 'STREAM_ERROR', message: streamErr.message, status: streamErr.status || 500 };
         }
+        if (res.headersSent) {
+          sendSSEChunk(
+            res,
+            `data: ${JSON.stringify({ error: { message: streamErr.message || 'Stream error', code: streamErr.code || 'stream_error' } })}\n\n`
+          );
+          sendSSEDone(res);
+          return;
+        }
         throw streamErr;
       }
 
@@ -341,7 +351,7 @@ async function handleChatCompletions(req, res, next) {
       // Store in Cache if enabled
       if (config.cache.enabled) {
         const cacheKey = cache.generateKey(resolvedModel, messages, body);
-        cache.set(cacheKey, responseData, undefined, promptText, resolvedModel);
+        cache.set(cacheKey, responseData, undefined, promptText, resolvedModel, contextKey);
       }
 
       res.status(200).json(responseData);

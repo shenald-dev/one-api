@@ -61,3 +61,30 @@ test('ProviderRegistry: routes models intelligently', () => {
   const p4 = registry.resolveProvider('ollama/llama3');
   assert.strictEqual(p4.name, 'ollama');
 });
+
+test('GeminiProvider: concatenates multiple system messages instead of overwriting', () => {
+  const provider = new GeminiProvider({ apiKey: 'fake-key' });
+  const { systemInstruction } = provider.transformMessages([
+    { role: 'system', content: 'Rule one.' },
+    { role: 'system', content: 'Rule two.' },
+    { role: 'user', content: 'Hi' }
+  ]);
+  assert.strictEqual(systemInstruction.parts[0].text, 'Rule one.\n\nRule two.');
+});
+
+test('BaseProvider: createRequestSignal aborts on configured timeout', async () => {
+  const BaseProvider = require('../src/providers/base.js');
+  const config = require('../src/config.js');
+  const origTimeout = config.requestTimeoutMs;
+  config.requestTimeoutMs = 25;
+  try {
+    const bp = new BaseProvider('test-timeout');
+    const { signal, cleanup } = bp.createRequestSignal();
+    assert.strictEqual(signal.aborted, false);
+    await new Promise((r) => setTimeout(r, 50));
+    assert.strictEqual(signal.aborted, true);
+    cleanup();
+  } finally {
+    config.requestTimeoutMs = origTimeout;
+  }
+});

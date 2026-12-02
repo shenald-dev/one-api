@@ -1,3 +1,9 @@
+## [Unreleased]
+* Added `ModelAliasRegistry.getAllAliases()` so the MCP `oneapi_list_models` tool, `oneapi://models` resource, and CLI `/models` command no longer fail at runtime.
+* Escaped dynamic trace and model fields in the `/dashboard` UI (`public/index.html`) to prevent stored XSS from client-supplied model names.
+* Wired `REQUEST_TIMEOUT_MS` across upstream provider HTTP requests (`BaseProvider.createRequestSignal`) and guarded metrics/flight-recorder cleanup on premature connection close.
+* Scoped Tier 2 semantic cache matches by system/tools context, emitted clean SSE error chunks on mid-stream failures, reset half-open circuit breaker success counters on probe failure, preserved multiple Gemini system messages and multi-part text chunks, validated integer embedding dimensions, and handled non-numeric trace status filters safely.
+
 ## [3.0.0] - 2026-11-16
 ### Major Evolution: Native Model Context Protocol (MCP) Server, Deterministic Flight Recorder & Tiered Semantic Cache
 * **Native Model Context Protocol (MCP) Server (Dual Transport):** Full compliance with standard JSON-RPC 2.0 MCP protocol (`src/mcp/server.js` and `src/routes/mcp.js`). Exposes dual-transport endpoints: HTTP/SSE (`/v1/mcp` and `/mcp`) and executable CLI stdio server (`one-api --mcp` / `node src/index.js --mcp`). Provides 6 core agent tools (`oneapi_chat_completion`, `oneapi_list_models`, `oneapi_evaluate_guardrails`, `oneapi_calculate_cost`, `oneapi_inspect_gateway`, `oneapi_get_traces`), 4 live resources (`oneapi://models`, `oneapi://metrics`, `oneapi://circuits`, `oneapi://traces/recent`), and interactive prompt templates (`summarize_incident`, `optimize_model_choice`).

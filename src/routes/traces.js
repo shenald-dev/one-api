@@ -14,12 +14,14 @@ function handleGetTraces(req, res) {
     slowThresholdMs
   } = req.query;
 
+  const parsedStatus = status !== undefined ? parseInt(status, 10) : null;
+
   const result = flightRecorder.query({
     limit: limit ? parseInt(limit, 10) : 50,
     offset: offset ? parseInt(offset, 10) : 0,
     model: model || null,
     provider: provider || null,
-    status: status !== undefined ? parseInt(status, 10) : null,
+    status: parsedStatus !== null && !Number.isNaN(parsedStatus) ? parsedStatus : null,
     errorsOnly: errorsOnly === 'true' || errorsOnly === '1',
     slowThresholdMs: slowThresholdMs ? parseInt(slowThresholdMs, 10) : 0
   });

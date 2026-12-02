@@ -165,3 +165,31 @@ test('MCP: HTTP transport endpoints POST /mcp and POST /v1/mcp work', async () =
   assert.strictEqual(res.body.id, 99);
   assert.ok(Array.isArray(res.body.result.tools));
 });
+
+test('MCP: tools/call executes oneapi_list_models and resources/read oneapi://models', async () => {
+  const listModelsRes = await mcpServer.handleMessage({
+    jsonrpc: '2.0',
+    id: 100,
+    method: 'tools/call',
+    params: {
+      name: 'oneapi_list_models',
+      arguments: { filter: 'gpt' }
+    }
+  });
+
+  assert.strictEqual(listModelsRes.result.isError, false);
+  const toolData = JSON.parse(listModelsRes.result.content[0].text);
+  assert.ok(toolData.models.includes('gpt-4o'));
+  assert.strictEqual(toolData.aliases.fast, 'gpt-4o-mini');
+
+  const resRead = await mcpServer.handleMessage({
+    jsonrpc: '2.0',
+    id: 101,
+    method: 'resources/read',
+    params: { uri: 'oneapi://models' }
+  });
+
+  assert.ok(!resRead.error);
+  const resData = JSON.parse(resRead.result.contents[0].text);
+  assert.strictEqual(resData.aliases.smart, 'claude-3-5-sonnet-20241022');
+});
