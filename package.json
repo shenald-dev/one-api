@@ -1,6 +1,6 @@
 {
   "name": "@shenald/one-api",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "One API to rule them all. Universal Edge LLM Gateway & Distributed Agent Runtime for 20+ providers with MCP 2025-11-25 Streamable HTTP, Agent2Agent (A2A), Adaptive Bandit Routing, SimHash LSH Semantic Cache, Scoped Virtual Keys, Structured Output Enforcement & Deterministic Flight Recorder.",
   "main": "src/index.js",
   "bin": {

@@ -1,359 +1,161 @@
 <div align="center">
-  <img src="assets/logo.png" alt="one-api Logo" width="250" />
-
-  <br/>
+  <img src="https://raw.githubusercontent.com/shenald-dev/one-api/master/assets/logo.png" alt="one-api" width="140" />
 
   <h1>one-api</h1>
-  <p><b>Universal Edge LLM Gateway &amp; Distributed Agent Runtime — v4.0.0</b></p>
-  <i>One API to rule them all. Route across OpenAI, Anthropic, Google Gemini, DeepSeek, Groq, Mistral, xAI, Perplexity, Together, and Ollama through a single OpenAI-compatible gateway with Thompson-Sampling adaptive routing, TTFT request hedging, 64-bit SimHash + LSH semantic caching, scoped virtual keys, structured output cascade, MCP 2025-11-25 Streamable HTTP, and Agent2Agent (A2A).</i>
+  <p><strong>Zero-bloat Edge LLM Gateway &amp; Distributed Agent Runtime</strong></p>
+  <p>Route OpenAI, Anthropic, Gemini, DeepSeek, Groq, Mistral, xAI, Perplexity, Together, and Ollama behind one OpenAI-compatible API with adaptive bandit routing, SimHash LSH caching, virtual keys, MCP, and A2A.</p>
 
-  <br/>
+  <p>
+    <a href="https://www.npmjs.com/package/@shenald/one-api"><img src="https://img.shields.io/npm/v/@shenald/one-api?style=flat-square&color=cb3837&logo=npm" alt="NPM Version" /></a>
+    <a href="https://www.npmjs.com/package/@shenald/one-api"><img src="https://img.shields.io/npm/dt/@shenald/one-api?style=flat-square&color=0ea5e9&logo=npm" alt="NPM Downloads" /></a>
+    <a href="https://nodejs.org"><img src="https://img.shields.io/badge/Node.js-18%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node 18+" /></a>
+    <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-2025--11--25-6d28d9?style=flat-square" alt="MCP 2025-11-25" /></a>
+    <a href="https://google.github.io/A2A/"><img src="https://img.shields.io/badge/A2A-0.2.5-f97316?style=flat-square" alt="A2A 0.2.5" /></a>
+    <a href="#benchmarks"><img src="https://img.shields.io/badge/Tests-156%20Passing-16a34a?style=flat-square" alt="156 Tests Passing" /></a>
+    <a href="https://github.com/shenald-dev/one-api/blob/master/LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-2563eb?style=flat-square" alt="License GPLv3" /></a>
+  </p>
 
-  [![Release](https://img.shields.io/github/v/release/shenald-dev/one-api?color=blue)](https://github.com/shenald-dev/one-api/releases/tag/v4.0.0)
-  [![NPM Version](https://img.shields.io/npm/v/@shenald/one-api?color=cb3837&logo=npm)](https://www.npmjs.com/package/@shenald/one-api)
-  [![NPM Downloads](https://img.shields.io/npm/dt/@shenald/one-api?color=00d4ff&logo=npm)](https://www.npmjs.com/package/@shenald/one-api)
-  [![GitHub Stars](https://img.shields.io/github/stars/shenald-dev/one-api?style=social)](https://github.com/shenald-dev/one-api/stargazers)
-  [![Node.js](https://img.shields.io/badge/Node.js-18+-green.svg)](https://nodejs.org)
-  [![MCP](https://img.shields.io/badge/MCP-2025--11--25%20Streamable%20HTTP-blueviolet.svg)](https://modelcontextprotocol.io)
-  [![A2A](https://img.shields.io/badge/A2A-Protocol%200.2.5-ff6b35.svg)](https://google.github.io/A2A/)
-  [![License: GPL-3.0](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-  [![Tests](https://img.shields.io/badge/Tests-156%20Passing-brightgreen.svg)]()
+  <p>
+    <a href="#quick-start">Quick Start</a> ·
+    <a href="#features">Features</a> ·
+    <a href="#architecture">Architecture</a> ·
+    <a href="#benchmarks">Benchmarks</a> ·
+    <a href="#protocols">Protocols</a> ·
+    <a href="#configuration">Configuration</a>
+  </p>
 </div>
 
 ---
 
-## Table of Contents
-- [Overview](#-overview)
-- [Quick Start (< 60s)](#-quick-start--60s)
-- [v4.0.0 Breakthrough Innovations](#-v400-breakthrough-innovations)
-- [System Architecture](#-system-architecture)
-- [Supported Providers & Virtual Aliases](#-supported-providers--virtual-aliases)
-- [Empirical Performance Benchmarks](#-empirical-performance-benchmarks)
-- [CLI Experience & System Doctor](#-cli-experience--system-doctor)
-- [API Reference](#-api-reference)
-- [Docker Deployment](#-docker-deployment)
-- [Configuration Reference](#️-configuration-reference)
-- [Client SDK Integration](#-client-sdk-integration)
-- [Development & Testing](#-development--testing)
-- [License](#-license)
+## Quick Start
 
----
+Run `one-api` immediately with zero mandatory keys (built-in local fallback included) or supply provider keys via environment variables.
 
-## Overview
-
-`one-api` is a zero-build, lightweight, production-grade **Edge LLM Gateway & Distributed Agent Runtime** built for Node.js 18+. Point any OpenAI SDK, LangChain, Cursor, Claude Desktop, or A2A client at `one-api` and immediately gain:
-
-- **Adaptive Complexity & Thompson-Sampling Bandit Routing (`model: "auto"`):** Scores prompt lexical/structural complexity in sub-milliseconds (`fast` / `smart` / `reasoning`) and samples Beta/Normal posteriors across `balanced`, `fastest`, `cheapest`, and `reliable` strategies.
-- **TTFT-Triggered Hedged Requests:** Races a secondary candidate when primary Time-To-First-Response exceeds `HEDGE_DELAY_MS` under a strict token-bucket budget (`HEDGE_BUDGET_RATIO`), cleanly aborting the slower `AbortController`.
-- **Multi-Tenant Virtual Keys & Runaway-Loop Breaker:** Timing-safe (`crypto.timingSafeEqual`) `sk-oa-...` virtual keys with model allowlists, sliding RPM/TPM limits, hard/soft USD budgets, and FNV-1a runaway agent loop protection.
-- **Sub-Linear Tiered Hybrid Cache:** Tier 1 canonical SHA-256 exact LRU (`0.30µs` p50) + Tier 2 64-bit SimHash & 4-band LSH semantic cache (`135.7x` faster than O(N) linear scanning at N=2,000) + dedicated `/v1/embeddings` vector cache.
-- **Quality-Gated Structured Output Cascade:** Pure-JS deterministic JSON repair (`repairJson`), JSON Schema validation (`validateJsonSchema`), refusal detection (`isRefusal`), and automatic fast-to-smart tier escalation.
-- **Rolling-Window Stream DLP & Deferred SSE:** Tail-overlap rolling buffer catches secrets (`sk-`, `sk-ant-`, `ghp_`, `AIza`, `hf_`, `AKIA`, `eyJ`, PEM keys, cards, SSNs) split across arbitrary SSE chunks, with pre-connect stream fallback, stall watchdogs, and streaming token/cost metering.
-- **MCP `2025-11-25` Streamable HTTP & Native A2A:** Stateful/stateless `GET`/`POST`/`DELETE /v1/mcp` (`Mcp-Session-Id`, DNS-rebinding Origin protection, async `tasks/*`) alongside `GET /.well-known/agent.json` and `POST /a2a` (`message/send`, `message/stream`, `tasks/get`, `tasks/cancel`).
-- **Deterministic Flight Recorder & OTel GenAI:** Zero-allocation ring buffer storing sanitized `requestSnapshot` payloads for real `POST /v1/traces/:id/replay` diffing and `GET /v1/traces/export` with official OpenTelemetry `gen_ai.*` semantic conventions.
-
----
-
-## Quick Start (< 60s)
-
-### 1. Run Immediately via npx or Global Install
 ```bash
-# Launch gateway immediately (zero config, built-in local fallback ready)
 npx @shenald/one-api
-
-# Or install globally
-npm install -g @shenald/one-api
-one-api start --port 3000
 ```
 
-### 2. Or Clone & Run Locally
-```bash
-git clone https://github.com/shenald-dev/one-api.git
-cd one-api
-npm install
-cp .env.example .env
-npm start
-```
+Send an adaptive completion request:
 
-### 3. Send Your First Adaptive Request
 ```bash
-# Adaptive complexity + Thompson-sampling routing with fastest strategy
 curl -X POST http://localhost:3000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "X-Routing-Strategy: fastest" \
-  -d '{
-    "model": "auto",
-    "messages": [{"role": "user", "content": "Explain zero-allocation ring buffers concisely."}]
-  }'
+  -d '{"model":"auto","messages":[{"role":"user","content":"Explain consistent hashing in 2 sentences."}]}'
 ```
 
-```bash
-# Real-time SSE streaming (bypasses gzip buffering automatically)
-curl -N -X POST http://localhost:3000/v1/chat/completions \
-  -H "Content-Type: application/json" \
-  -d '{
-    "model": "fast",
-    "messages": [{"role": "user", "content": "Count from 1 to 5."}],
-    "stream": true
-  }'
+Drop into any OpenAI SDK:
+
+```js
+import OpenAI from 'openai';
+
+const client = new OpenAI({
+  apiKey: process.env.ONE_API_KEY || 'local-dev',
+  baseURL: 'http://localhost:3000/v1'
+});
+
+const res = await client.chat.completions.create({
+  model: 'auto',
+  messages: [{ role: 'user', content: 'Hello from one-api' }]
+});
 ```
 
 ---
 
-## v4.0.0 Breakthrough Innovations
+## Features
 
-### 1. Virtual Key Governance & Runaway-Loop Breaker (`src/engine/governance.js`, `src/routes/keys.js`)
-- **Timing-Safe Master & Scoped Virtual Keys:** `ONE_API_KEY` and `sk-oa-...` virtual keys are verified via SHA-256 digests and `crypto.timingSafeEqual`.
-- **Granular Guardrails per Key:** Enforce `models` allowlists (`["gpt-4.1-mini", "auto"]` or `"*"`), sliding-window `rpm` and `tpm`, hard `budgetUsd` caps (`402 budget_exceeded`), and `softBudgetUsd` warnings (`X-Budget-Warning: soft_limit_reached`, `X-Budget-Remaining-USD`).
-- **Agent Runaway-Loop Breaker:** Computes FNV-1a signatures over `(model, messages, tool_calls)` in a bounded 60s rolling window (`LOOP_BREAKER_THRESHOLD`, default `6`). Repeating identical loop payloads return HTTP `429` (`code: "agent_runaway_loop"`), preventing infinite agent loops from draining upstream spend.
-
-### 2. Adaptive Complexity & Thompson-Sampling Router + TTFT Hedging (`src/engine/adaptive-router.js`)
-- **`model: "auto"` Routing:** `scoreComplexity()` inspects character length, turn count, markdown code fences, JSON blocks, reasoning keywords, `tools`, and `response_format` in microseconds, classifying requests into `fast`, `smart`, or `reasoning`.
-- **Online Bayesian Bandits:** Each candidate maintains `(alpha, beta)` reliability Beta posteriors plus EMA latency, TTFT, variance, and cost estimates. `X-Routing-Strategy` (`balanced`, `fastest`, `cheapest`, `reliable`) weights utility sampling in real time.
-- **TTFT Request Hedging:** Enable globally (`HEDGE_ENABLED=true`) or per request (`X-Hedge-Enabled: true`). If the primary candidate does not respond within `HEDGE_DELAY_MS` (default `350ms`) and the token-bucket budget (`HEDGE_BUDGET_RATIO`, default `0.10`) has tokens, a fallback candidate races in parallel. The winner cancels the loser via `AbortController` and emits `X-Hedged: true` and `X-Hedge-Winner`.
-
-### 3. 64-bit SimHash + 4-Band LSH Tiered Hybrid Cache (`src/engine/cache.js`)
-- **Tier 1 (Canonical Exact LRU):** Normalizes prompt whitespace, message roles, and key parameters (`temperature`, `max_tokens`, `top_p`, `tools`, `response_format`, `seed`, `stop`, `presence_penalty`, `frequency_penalty`) for `0.30µs` hits (`X-Cache: HIT`).
-- **Tier 2 (Sub-Linear SimHash + LSH):** Maps Unicode NFD/CJK shingles into a 64-bit SimHash across four 16-bit LSH bands with 1-bit and weak 2-bit multi-probe lookup, reducing semantic miss/lookup cost from O(N) to O(1) (**135.7x speedup at N=2,000**) while verifying exact Jaccard similarity and system/tool context isolation.
-- **Embedding Vector Cache:** `/v1/embeddings` caches dense vectors by `(model, input, dimensions)` via `getEmbedding` / `setEmbedding`.
-
-### 4. Quality-Gated Structured Output & Cascade (`src/engine/structured.js`)
-- **Deterministic JSON Repair:** `repairJson()` strips markdown code fences and surrounding prose, removes comments/trailing commas, converts Python/JS literals (`True`, `False`, `None`, `undefined`), and balances unclosed strings/braces/brackets.
-- **Zero-Dependency JSON Schema Enforcement:** Validates `json_object` and `json_schema` against `type`, `required`, `properties`, `additionalProperties`, `items`, `enum`, `const`, `minLength`/`maxLength`, `minimum`/`maximum`, `pattern`, `anyOf`, and `oneOf`.
-- **Smart-Tier Escalation:** If a fast-tier model produces an unrepairable JSON failure or safety refusal (`isRefusal`), `CASCADE_ENABLED=true` automatically escalates to a `smart` candidate and sets `X-Cascade-Applied: true`.
-
-### 5. Rolling-Window Stream DLP & Resilient Streaming (`src/engine/guardrails.js`, `src/routes/completions.js`)
-- **Split-Chunk Secret Redaction:** `createStreamGuardrail()` maintains a 128-char tail-overlap buffer (up to 4,096 chars for PEM blocks) that holds back only partial secret prefixes (`sk-`, `sk-ant-`, `ghp_`, `AIza`, `hf_`, `AKIA`, `eyJ`, `-----BEGIN`, card/SSN prefixes) while streaming safe text immediately and flushing cleanly on completion.
-- **Deferred SSE & Stall Watchdog:** Delays `initSSE()` until the upstream stream emits its first chunk so pre-connect failures fall back seamlessly to backup providers. Enforces `STREAM_TIMEOUT_MS` mid-stream stall watchdogs and bypasses gzip compression for SSE.
-
-### 6. Protocol Plane: MCP `2025-11-25` Streamable HTTP & Agent2Agent (`src/routes/mcp.js`, `src/mcp/server.js`, `src/routes/a2a.js`)
-- **MCP Streamable HTTP (`2025-11-25`):** Supports `POST`, `GET`, and `DELETE` on `/v1/mcp` and `/mcp` with `Mcp-Session-Id` lifecycle, `MCP-Protocol-Version` negotiation (`2025-11-25` and `2024-11-05`), `Mcp-Method`/`Mcp-Name` header hints, Origin DNS-rebinding protection, and MCP Async Tasks (`tasks/get`, `tasks/result`, `tasks/cancel`, `tasks/list`).
-- **Native A2A Gateway:** Exposes `GET /.well-known/agent.json` Agent Card discovery and `POST /a2a` JSON-RPC 2.0 (`message/send`, `message/stream`, `tasks/get`, `tasks/cancel`) with full `traceparent`, guardrails, and flight recording integration.
-
-### 7. Deterministic Flight Recorder & OTel GenAI (`src/engine/flight-recorder.js`, `src/routes/traces.js`)
-- Captures sanitized, PII-redacted `requestSnapshot` payloads on traces so `POST /v1/traces/:traceId/replay` re-executes the real prompt and returns side-by-side latency/cost/output diffs (`original`, `replayed`, `diff`).
-- Exports OpenTelemetry spans via `GET /v1/traces/export` using official GenAI semantic conventions (`gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.cache_read.input_tokens`).
+| Capability | What It Does | Key Controls |
+| :--- | :--- | :--- |
+| **Adaptive Bandit + Hedging** | Scores prompt complexity into `fast`, `smart`, or `reasoning` tiers (`model: "auto"`), samples Thompson-Sampling posteriors, and races a backup provider if TTFT stalls. | `X-Routing-Strategy`, `X-Hedge-Enabled`, `HEDGE_DELAY_MS` |
+| **SimHash LSH Cache** | Two-tier cache combining `0.30µs` Tier-1 SHA-256 exact LRU with Tier-2 64-bit SimHash + 4-band LSH semantic matching (`135.7x` faster than linear scan) plus vector caching on `/v1/embeddings`. | `CACHE_ENABLED`, `SEMANTIC_CACHE_ENABLED`, `X-Allow-Semantic-Cache` |
+| **Virtual Keys + Loop Breaker** | Timing-safe (`crypto.timingSafeEqual`) `sk-oa-...` scoped keys with model allowlists, sliding RPM/TPM limits, hard/soft USD budgets, and FNV-1a runaway agent loop protection. | `ONE_API_KEY`, `ONE_API_VIRTUAL_KEYS`, `LOOP_BREAKER_THRESHOLD` |
+| **Rolling Stream DLP + JSON Cascade** | Tail-overlap rolling buffer redacts secrets (`sk-`, `sk-ant-`, `ghp_`, `AIza`, `hf_`, `AKIA`, `eyJ`, PEM, SSN, cards) split across SSE chunks; deterministic JSON repair & Schema validator escalate failures from `fast` to `smart`. | `GUARDRAILS_ENABLED`, `CASCADE_ENABLED`, `STREAM_TIMEOUT_MS` |
+| **MCP 2025-11-25 + A2A** | Dual-transport MCP Streamable HTTP (`GET`/`POST`/`DELETE /v1/mcp`, sessions, async `tasks/*`, stdio) alongside native Agent2Agent (`/.well-known/agent.json`, `POST /a2a` JSON-RPC & SSE). | `Mcp-Session-Id`, `MCP-Protocol-Version`, `ALLOWED_ORIGINS` |
+| **Flight Recorder + OTel `gen_ai.*`** | Zero-allocation circular ring buffer storing redacted request snapshots for live `POST /v1/traces/:id/replay` diffing and `GET /v1/traces/export` OpenTelemetry GenAI spans. | `FLIGHT_RECORDER_CAPACITY`, `traceparent`, `X-Trace-Id` |
 
 ---
 
-## System Architecture
-
-### End-to-End Dataflow (Mermaid)
-
-```mermaid
-flowchart LR
-    Client["Clients, SDKs, MCP & A2A Agents"] --> Auth["Timing-Safe Auth & Virtual Keys (sk-oa-...)"]
-    Auth --> Gov["Budget, RPM/TPM & Runaway-Loop Breaker"]
-    Gov --> GuardIn["Neuro-Symbolic Input Guardrails"]
-    GuardIn --> Router["Adaptive Complexity & Thompson-Bandit Router"]
-    Router --> Cache{"Tiered Cache: Exact LRU -> SimHash LSH"}
-    Cache -->|"HIT (EXACT / SEMANTIC)"| Resp["Client Response + OTel Trace"]
-    Cache -->|"MISS"| Exec["TTFT Hedging, Retries & Circuit Breakers"]
-    Exec --> Providers["Provider Mesh (OpenAI, Anthropic, Gemini, DeepSeek, Groq, Ollama)"]
-    Providers --> Cascade["Structured JSON Repair, Schema Check & Smart Cascade"]
-    Cascade --> StreamDLP["Rolling-Window Stream DLP & Token/Cost Metering"]
-    StreamDLP --> Flight["Flight Recorder (OTel gen_ai.* & Replay Snapshots)"]
-    Flight --> Planes["/v1/traces/export, /v1/mcp (2025-11-25), /a2a & /dashboard"]
-    StreamDLP --> Resp
-```
-
-### Runtime Pipeline (ASCII)
+## Architecture
 
 ```text
-  HTTP / SSE / MCP (2025-11-25) / A2A
-                  │
-                  ▼
-  ┌────────────────────────────────────────────────────────────────────┐
-  │ 1. Auth & Governance: timingSafeEqual(ONE_API_KEY | sk-oa-...)     │
-  │    -> Model allowlist, RPM/TPM, USD budget, FNV-1a Loop Breaker    │
-  └────────────────────────────────────────────────────────────────────┘
-                  │
-                  ▼
-  ┌────────────────────────────────────────────────────────────────────┐
-  │ 2. Input Guardrails & Adaptive Bandit Router (model: "auto")       │
-  │    -> Complexity scorer (fast/smart/reasoning) + Thompson Sampling │
-  └────────────────────────────────────────────────────────────────────┘
-                  │
-                  ▼
-  ┌────────────────────────────────────────────────────────────────────┐
-  │ 3. Tiered Hybrid Cache                                             │
-  │    -> Tier 1 SHA-256 Exact LRU (0.30µs)                            │
-  │    -> Tier 2 64-bit SimHash + 4-Band LSH (42.6µs @ N=2,000)        │
-  └──────────────────────┬──────────────────────────┬──────────────────┘
-                         │ HIT                      │ MISS
-                         ▼                          ▼
-                ┌─────────────────┐   ┌────────────────────────────────┐
-                │ Return + $0     │   │ 4. Provider Mesh & Hedging     │
-                │ Cost Saved      │   │    -> Retry + Circuit Breaker  │
-                └─────────────────┘   │    -> TTFT Hedge Race          │
-                                      │    -> Structured Cascade       │
-                                      └─────────────┬──────────────────┘
-                                                    │
-                                                    ▼
-  ┌────────────────────────────────────────────────────────────────────┐
-  │ 5. Rolling-Window Stream DLP + Cost Accounting + Flight Recorder   │
-  │    -> Split-chunk secret redaction & OTel gen_ai.* / Replay Store  │
-  └────────────────────────────────────────────────────────────────────┘
+  OpenAI SDK / Cursor / MCP Client / A2A Agent
+                       │
+                       ▼
+  ┌─────────────────────────────────────────────────────────────────┐
+  │ 1. Auth & Governance   timingSafeEqual(ONE_API_KEY | sk-oa-...) │
+  │                        Model allowlist · RPM/TPM · USD budget   │
+  │                        FNV-1a Runaway-Loop Breaker (429)        │
+  └─────────────────────────────────────────────────────────────────┘
+                       │
+                       ▼
+  ┌─────────────────────────────────────────────────────────────────┐
+  │ 2. Guardrails & Router Prompt injection + PII/secret scan       │
+  │                        Complexity scorer + Thompson Bandit      │
+  └─────────────────────────────────────────────────────────────────┘
+                       │
+                       ▼
+  ┌─────────────────────────────────────────────────────────────────┐
+  │ 3. Tiered Hybrid Cache Tier 1: SHA-256 Exact LRU (0.30µs)       │
+  │                        Tier 2: 64-bit SimHash + 4-Band LSH      │
+  └──────────┬─────────────────────────────────────┬────────────────┘
+             │ HIT ($0)                            │ MISS
+             ▼                                     ▼
+  ┌─────────────────────┐             ┌─────────────────────────────┐
+  │ Immediate Response  │             │ 4. Provider Mesh & Hedging  │
+  │ + OTel Trace        │             │    Retries · Circuit Breaker│
+  └─────────────────────┘             │    TTFT Hedge · JSON Cascade│
+                                      └──────────────┬──────────────┘
+                                                     │
+                                                     ▼
+  ┌─────────────────────────────────────────────────────────────────┐
+  │ 5. Egress & Telemetry  Rolling-window Stream DLP (128B tail)    │
+  │                        Token/cost ledger + Flight Recorder      │
+  └─────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## Supported Providers & Virtual Aliases
+## Providers & Aliases
 
-| Provider | Example Models | Protocol & Auth |
+| Provider | Example Models | Notes |
 | :--- | :--- | :--- |
-| **OpenAI** | `gpt-4.1`, `gpt-4.1-mini`, `gpt-4o`, `o3`, `o4-mini` | Native REST + SSE (`stream_options: { include_usage: true }`) |
-| **Anthropic** | `claude-sonnet-4`, `claude-3-7-sonnet`, `claude-3-5-sonnet`, `claude-haiku-4-5` | `/v1/messages` + Tool & `json_schema` translation + prompt-cache tokens |
-| **Google Gemini** | `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-2.0-flash`, `gemini-1.5-pro` | `generateContent` / SSE via `x-goog-api-key` header + streaming `tool_calls` |
-| **DeepSeek** | `deepseek-chat`, `deepseek-reasoner`, `deepseek-r1` | OpenAI-compatible upstream + cache-hit token pricing |
-| **Groq Cloud** | `llama-3.3-70b-versatile`, `llama-3.1-8b-instant`, `mixtral-8x7b-32768` | OpenAI-compatible upstream |
-| **Mistral AI** | `mistral-large-latest`, `codestral-latest` | OpenAI-compatible upstream |
-| **Together / xAI / Perplexity** | `grok-3`, `sonar-pro`, `sonar`, `together/*` | OpenAI-compatible upstream |
-| **Ollama (Local)** | `ollama/llama3`, `ollama/qwen`, `ollama/mistral` | Native `/api/chat` with `tools`, `num_predict`, `top_p`, `format` |
-| **Zero-Config Local** | Any model (when upstream key omitted) | Deterministic local generator + JSON Schema mock synthesis |
+| **OpenAI** | `gpt-4.1`, `gpt-4.1-mini`, `gpt-4o`, `o3`, `o4-mini` | Native REST/SSE, `tools`, `response_format`, stream usage |
+| **Anthropic** | `claude-sonnet-4`, `claude-3-7-sonnet`, `claude-haiku-4-5` | `/v1/messages`, tool & `json_schema` translation, prompt-cache tokens |
+| **Google Gemini** | `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-2.0-flash` | `x-goog-api-key` header auth, streaming `functionCall` & `responseSchema` |
+| **DeepSeek** | `deepseek-chat`, `deepseek-reasoner`, `deepseek-r1` | OpenAI-compatible + cached-token pricing |
+| **Groq / Mistral / xAI / Perplexity / Together** | `llama-3.3-70b-versatile`, `mistral-large-latest`, `grok-3`, `sonar-pro` | OpenAI-compatible upstream routing with key-pool cooldown |
+| **Ollama (Local)** | `ollama/llama3`, `ollama/qwen`, `ollama/mistral` | Native `/api/chat` with `tools`, `format`, `num_predict`, `top_p` |
+| **Zero-Config Fallback** | Any model when upstream key is omitted | Deterministic local completion & JSON Schema mock synthesis |
 
-### Built-In Virtual Model Aliases
-- `auto`: Adaptive complexity & Thompson-sampling router (`fast` / `smart` / `reasoning` tiers)
-- `fast` -> `gpt-4o-mini` | `fast-next` -> `gpt-4.1-mini` | `flash` -> `gemini-2.5-flash`
-- `smart` -> `claude-3-5-sonnet-20241022` | `smart-4` -> `claude-sonnet-4` | `frontier` -> `gpt-4.1`
-- `reasoning` -> `deepseek-reasoner` | `reasoner-r1` -> `deepseek-r1` | `deep-think` -> `o3`
-- `code` -> `claude-3-5-sonnet-20241022` | `vision` -> `gpt-4o`
+**Built-in aliases:** `auto` (adaptive bandit), `fast` (`gpt-4o-mini`), `fast-next` (`gpt-4.1-mini`), `flash` (`gemini-2.5-flash`), `smart` (`claude-3-5-sonnet-20241022`), `smart-4` (`claude-sonnet-4`), `frontier` (`gpt-4.1`), `reasoning` (`deepseek-reasoner`), `reasoner-r1` (`deepseek-r1`), `deep-think` (`o3`), `code`, `vision`.
 
 ---
 
-## Empirical Performance Benchmarks
+## Benchmarks
 
-Measured via `npm run benchmark` (`benchmarks/gateway.bench.js`) on `one-api v4.0.0`:
+Measured via `npm run benchmark` (`benchmarks/gateway.bench.js`) and `npm test` on Node.js with zero external mocks inflating hot paths:
 
-| Component / Subsystem | Benchmark Metric | Result (p50 / p95 / p99) | Throughput / Gain |
+| Subsystem | Metric | Latency (p50 / p99) | Throughput / Result |
 | :--- | :--- | :--- | :--- |
-| **Tier 1 Exact Cache (LRU)** | Canonical Exact Lookup | `0.30 µs` / `0.60 µs` / `0.90 µs` | **2,821,233 ops/sec** |
-| **Tier 2 Semantic Cache (Hot)** | Fuzzy Match Lookup | `32.90 µs` / `73.20 µs` / `199.80 µs` | **22,802 ops/sec** |
-| **Tier 2 SimHash + 4-Band LSH (N=2,000)** | Sub-Linear LSH vs O(N) Linear Scan | `42.60 µs` / `94.00 µs` / `145.00 µs` | **18,193 ops/sec (135.7x vs 134 ops/s)** |
-| **Adaptive Bandit Router** | `scoreComplexity` + `selectCandidate` + `recordOutcome` | `6.60 µs` / `16.90 µs` / `33.30 µs` | **110,434 ops/sec** |
-| **Structured Output Engine** | `repairJson` + `validateJsonSchema` | `16.50 µs` / `34.60 µs` / `73.00 µs` | **48,907 ops/sec** |
-| **Neuro-Symbolic Guardrails** | Secret & Injection Scan | `1.10 µs` p50 / `4.50 µs` p99 | **630,271 scans/sec (47.24 MB/sec)** |
-| **Flight Recorder Ingestion** | Circular Ring Buffer Write | `0.40 µs` p50 / `1.40 µs` p99 | **1,956,922 traces/sec (`0.51 µs/trace`)** |
-| **OTel `gen_ai.*` Export** | 500 Spans / Batch Export | `0.152 ms` p50 / `1.875 ms` p99 | **1,916,286 spans/sec (3,832.6 batches/sec)** |
-| **MCP Message Dispatch** | JSON-RPC 2.0 `tools/call` | `4.20 µs` p50 / `11.70 µs` p99 | **190,197 calls/sec** |
-| **Memory Profile** | 51,000+ Operations Delta | `11.81 MB` -> `12.58 MB` Heap | **+0.77 MB Heap Delta** |
-| **Automated Test Gauntlet** | `npm test` | **156 / 156 Passing** | **0 Failed, 0 Skipped** |
+| **Test Suite** | `npm test` | — | **156 / 156 passing** (0 failed, 0 skipped) |
+| **Tier-1 Exact Cache** | Canonical SHA-256 LRU | `0.30 µs` / `0.90 µs` | **2,821,233 ops/s** |
+| **Tier-2 SimHash + LSH** | 4-band LSH vs linear scan (`N=2,000`) | `42.60 µs` / `145.00 µs` | **135.7x faster** (`18,193` vs `134 ops/s`, linear `7,254 µs`) |
+| **Adaptive Bandit Router** | Complexity + Thompson select + update | `6.60 µs` / `33.30 µs` | **110.4k ops/s** (`110,434 ops/s`) |
+| **Guardrails & Stream DLP** | Secret + prompt-injection scan | `1.10 µs` / `4.50 µs` | **630k scans/s** (`47.24 MB/s`) |
+| **Flight Recorder** | Circular ring buffer write | `0.40 µs` / `1.40 µs` | **1.96M traces/s** (`1,956,922 traces/s`) |
+| **OTel `gen_ai.*` Export** | 500-span batch serialization | `0.152 ms` / `1.875 ms` | **1,916,286 spans/s** |
+| **Structured Output** | `repairJson` + `validateJsonSchema` | `16.50 µs` / `73.00 µs` | **48,907 ops/s** |
+| **MCP Dispatch** | JSON-RPC `tools/call` | `4.20 µs` / `11.70 µs` | **190,197 calls/s** |
+| **Memory Profile** | 51,000+ gateway operations | `11.81 MB` → `12.58 MB` | **+0.77 MB** heap delta |
 
 ---
 
-## CLI Experience & System Doctor
+## Protocols & CLI
 
-```bash
-# Launch HTTP/SSE/MCP/A2A gateway on custom port
-npx @shenald/one-api start --port 3000
+### MCP (`2025-11-25` Stdio & Streamable HTTP)
 
-# Launch MCP 2025-11-25 server on stdio (clean JSON-RPC stdout)
-npx @shenald/one-api mcp
+Add `one-api` as an MCP server in Claude Desktop or Cursor:
 
-# Launch interactive terminal REPL with /auto, /json, /stats, /model
-npx @shenald/one-api chat auto
-
-# Run System Doctor (providers, bandit router, virtual keys, SimHash LSH, MCP/A2A readiness)
-npx @shenald/one-api doctor
-
-# Run the full 9-part empirical benchmark suite
-npx @shenald/one-api benchmark
-
-# Check version or help
-one-api --version
-one-api --help
-```
-
-### Interactive Chat REPL Slash Commands (`one-api chat`)
-- `/auto [balanced|fastest|cheapest|reliable]` — Switch to adaptive `auto` routing with chosen strategy
-- `/json` — Toggle structured JSON output mode (`response_format: { type: "json_object" }`)
-- `/stats` — Print session turns, latency, tokens, cost, cache hits, hedge budget, and bandit posteriors
-- `/model <name>` — Switch active model or alias
-- `/models` — List virtual aliases and popular upstream models
-- `/clear` / `/exit` — Reset conversation or quit
-
----
-
-## API Reference
-
-### 1. Chat Completions (`POST /v1/chat/completions`)
-Supports OpenAI chat completions, `stream: true`, `tools`, `response_format` (`json_object` / `json_schema`), `seed`, `stop`, `presence_penalty`, `frequency_penalty`, and v4.0.0 routing headers:
-
-- **Request Headers / Body Options:**
-  - `model: "auto"` (or set `routing_strategy` in body)
-  - `X-Routing-Strategy: balanced | fastest | cheapest | reliable`
-  - `X-Adaptive-Routing: false` (disable adaptive routing per request)
-  - `X-Hedge-Enabled: true` (race backup candidate after `HEDGE_DELAY_MS`)
-  - `X-Allow-Semantic-Cache: true` / `X-Cache-Bypass: true`
-- **Response Headers:**
-  - `X-Served-By-Model`, `X-Token-Cost-USD`, `X-Routing-Tier`, `X-Complexity-Score`
-  - `X-Cache` (`HIT` | `MISS`), `X-Cache-Type` (`SEMANTIC`), `X-Cache-Similarity`
-  - `X-Hedged`, `X-Hedge-Winner` (`primary` | `hedge`), `X-Cascade-Applied`, `X-Fallback-Applied`
-  - `X-Budget-Remaining-USD`, `X-Budget-Warning`, `X-Guardrails-Violated`, `X-Guardrails-Action`
-  - `traceparent`, `X-Trace-Id`, `X-Request-Id`
-
-```bash
-curl -X POST http://localhost:3000/v1/chat/completions \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer sk-oa-your-virtual-key" \
-  -H "X-Routing-Strategy: reliable" \
-  -H "X-Hedge-Enabled: true" \
-  -d '{
-    "model": "auto",
-    "response_format": { "type": "json_object" },
-    "messages": [{"role": "user", "content": "Return status ok in JSON."}]
-  }'
-```
-
-### 2. Virtual Keys Management (`/v1/keys`)
-Requires master key (`ONE_API_KEY`) or an `admin` role key when auth is enabled (`403 insufficient_permissions` for `developer` keys):
-
-```bash
-# Create a scoped virtual key (raw sk-oa-... key is returned once)
-curl -X POST http://localhost:3000/v1/keys \
-  -H "Authorization: Bearer $ONE_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "agent-worker",
-    "models": ["gpt-4.1-mini", "auto"],
-    "rpm": 60,
-    "tpm": 100000,
-    "budgetUsd": 5.0,
-    "softBudgetUsd": 4.0,
-    "role": "developer"
-  }'
-
-# List masked keys and live window usage
-curl http://localhost:3000/v1/keys -H "Authorization: Bearer $ONE_API_KEY"
-
-# Revoke a virtual key by id
-curl -X DELETE http://localhost:3000/v1/keys/<KEY_ID> -H "Authorization: Bearer $ONE_API_KEY"
-```
-
-### 3. Model Context Protocol (`2025-11-25` Streamable HTTP & Stdio)
-Endpoints: `POST /v1/mcp`, `GET /v1/mcp`, `DELETE /v1/mcp` (and `/mcp`, `POST /mcp/messages`).
-Headers: `Mcp-Session-Id`, `MCP-Protocol-Version` (`2025-11-25` or `2024-11-05`), optional `Mcp-Method` / `Mcp-Name`. Cross-origin requests from untrusted `Origin` headers are blocked with `403` DNS-rebinding protection.
-
-```bash
-# Initialize a Streamable HTTP session
-curl -i -X POST http://localhost:3000/v1/mcp \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 1,
-    "method": "initialize",
-    "params": { "protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": { "name": "client", "version": "1.0.0" } }
-  }'
-
-# Terminate session
-curl -X DELETE http://localhost:3000/v1/mcp -H "Mcp-Session-Id: <SESSION_ID>"
-```
-
-**Built-in MCP Tools:** `oneapi_chat_completion`, `oneapi_list_models`, `oneapi_evaluate_guardrails`, `oneapi_calculate_cost`, `oneapi_inspect_gateway`, `oneapi_get_traces`.
-**Async Tasks:** `tools/call` with `params.task` (or `_meta.task`) + `tasks/get`, `tasks/result`, `tasks/cancel`, `tasks/list`.
-**Resources & Prompts:** `oneapi://models`, `oneapi://metrics`, `oneapi://circuits`, `oneapi://traces/recent`; prompts `summarize_incident`, `optimize_model_choice`.
-
-#### Stdio Configuration (`claude_desktop_config.json` / Cursor)
 ```json
 {
   "mcpServers": {
@@ -370,155 +172,102 @@ curl -X DELETE http://localhost:3000/v1/mcp -H "Mcp-Session-Id: <SESSION_ID>"
 }
 ```
 
-### 4. Agent2Agent (A2A) Protocol (`/.well-known/agent.json` & `/a2a`)
+Streamable HTTP is available at `POST` / `GET` / `DELETE /v1/mcp` (and `/mcp`) with `Mcp-Session-Id`, `MCP-Protocol-Version` (`2025-11-25` or `2024-11-05`), Origin validation (`403`), and async `tasks/*` execution across 6 tools (`oneapi_chat_completion`, `oneapi_list_models`, `oneapi_evaluate_guardrails`, `oneapi_calculate_cost`, `oneapi_inspect_gateway`, `oneapi_get_traces`), 4 resources, and 2 prompt templates.
+
+### Agent2Agent (A2A)
+
 ```bash
-# Discover Agent Card (public)
+# Public Agent Card discovery
 curl http://localhost:3000/.well-known/agent.json
 
-# Send synchronous A2A task (supports message/send, message/stream, tasks/get, tasks/cancel)
+# JSON-RPC 2.0 task execution (supports message/send, message/stream, tasks/get, tasks/cancel)
 curl -X POST http://localhost:3000/a2a \
   -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 1,
-    "method": "message/send",
-    "params": {
-      "model": "auto",
-      "message": { "role": "user", "parts": [{ "kind": "text", "text": "Summarize gateway health." }] }
-    }
-  }'
+  -d '{"jsonrpc":"2.0","id":1,"method":"message/send","params":{"model":"auto","message":{"role":"user","parts":[{"kind":"text","text":"Check gateway status."}]}}}'
 ```
 
-### 5. Flight Recorder Traces, Replay & OpenTelemetry GenAI Export
-- `GET /v1/traces` — Filter by `limit`, `offset`, `model`, `provider`, `status`, `errorsOnly`, `slowThresholdMs`, `source`
-- `GET /v1/traces/stats` — Live `p50`, `p90`, `p99`, `error_rate`, `avg_ttft_ms`
-- `GET /v1/traces/:traceId` — Full trace record + microsecond spans + sanitized `requestSnapshot`
-- `POST /v1/traces/:traceId/replay` — Replay stored snapshot against original or overridden `model` and return `original` vs `replayed` `diff`
-- `GET /v1/traces/export` — Export OpenTelemetry `resourceSpans` with `gen_ai.*` attributes (`?limit=50`)
+### Virtual Keys & Trace Replay
 
 ```bash
-# Replay a captured trace on an alternate model
+# Create a scoped sk-oa-... virtual key (requires master ONE_API_KEY or admin key)
+curl -X POST http://localhost:3000/v1/keys \
+  -H "Authorization: Bearer $ONE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"agent-worker","models":["gpt-4.1-mini","auto"],"rpm":60,"tpm":100000,"budgetUsd":5.0,"softBudgetUsd":4.0}'
+
+# Replay a captured flight trace against another model and inspect latency/cost/output diff
 curl -X POST http://localhost:3000/v1/traces/<TRACE_ID>/replay \
   -H "Content-Type: application/json" \
-  -d '{ "model": "claude-sonnet-4" }'
-
-# Export OpenTelemetry GenAI spans
-curl http://localhost:3000/v1/traces/export?limit=25
+  -d '{"model":"claude-sonnet-4"}'
 ```
 
-### 6. Models, Embeddings, Telemetry & Dashboard
-- `GET /v1/models` & `GET /v1/models/:model` — Unified model & alias catalog (includes `auto` + live bandit stats)
-- `POST /v1/embeddings` — OpenAI/Gemini/local 1536-dim embeddings with `X-Cache` vector caching
-- `GET /v1/metrics` & `GET /health/detailed` — Throughput, cache tier hit counts, cost savings, bandit posteriors, governance summary, and circuit breakers
-- `GET /health` — Zero-overhead health probe (`{"status":"ok"}`)
-- `POST /v1/cache/clear` — Flush Tier 1 & Tier 2 caches
-- `GET /dashboard` — Cyberpunk Glassmorphism Edge Dashboard with Bearer token `sessionStorage` auth, bandit posteriors, virtual key manager, A2A/MCP status, and interactive Trace Replay diff modal
-
----
-
-## Docker Deployment
+### CLI Commands
 
 ```bash
-docker build -t shenald/one-api .
-docker run -d \
-  -p 3000:3000 \
-  -e PORT=3000 \
-  -e ONE_API_KEY=your-master-secret \
-  -e ADAPTIVE_ROUTING_ENABLED=true \
-  -e CACHE_ENABLED=true \
-  -e OPENAI_API_KEY=sk-... \
-  -e ANTHROPIC_API_KEY=sk-ant-... \
-  -e GOOGLE_API_KEY=... \
-  shenald/one-api
+npx @shenald/one-api start --port 3000   # Start HTTP / SSE / MCP / A2A gateway + /dashboard
+npx @shenald/one-api mcp                 # Run stdio MCP server
+npx @shenald/one-api chat auto           # Interactive REPL (/auto, /json, /stats, /model)
+npx @shenald/one-api doctor              # Inspect providers, router, governance & protocols
+npx @shenald/one-api benchmark           # Run the 9-part performance benchmark suite
 ```
 
 ---
 
-## Configuration Reference
+## Configuration
 
-See [`.env.example`](.env.example) for the complete template:
+Copy [`.env.example`](https://github.com/shenald-dev/one-api/blob/master/.env.example) to `.env` or pass variables directly to `docker run -p 3000:3000 shenald/one-api`.
+
+<details>
+<summary>Environment Variables Reference (Routing, Cache, Governance, Security, Tracing)</summary>
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `PORT` / `HOST` | `3000` / `0.0.0.0` | Gateway bind address and port |
-| `ONE_API_KEY` | `""` | Master Bearer API key (`timingSafeEqual`) |
+| `PORT` / `HOST` | `3000` / `0.0.0.0` | Gateway listen port and bind address |
+| `ONE_API_KEY` | `""` | Master Bearer key verified with `crypto.timingSafeEqual` |
 | `ONE_API_VIRTUAL_KEYS` | `""` | JSON array/map of pre-seeded scoped virtual keys (`sk-oa-...`) |
-| `LOOP_BREAKER_THRESHOLD` | `6` | Identical prompt repeats in 60s before `429 agent_runaway_loop` |
-| `ADAPTIVE_ROUTING_ENABLED` | `true` | Enable complexity + Thompson-sampling routing for `auto` |
+| `LOOP_BREAKER_THRESHOLD` | `6` | Identical prompt+tool repeats in 60s before HTTP `429 agent_runaway_loop` |
+| `ADAPTIVE_ROUTING_ENABLED` | `true` | Enable complexity + Thompson-sampling routing for `model: "auto"` |
 | `HEDGE_ENABLED` | `false` | Enable TTFT-triggered hedged requests globally |
-| `HEDGE_DELAY_MS` | `350` | Delay in ms before launching secondary hedged request |
-| `HEDGE_BUDGET_RATIO` | `0.10` | Token-bucket hedge budget refill per call |
-| `CASCADE_ENABLED` | `true` | Escalate invalid/refused `response_format` calls to smart tier |
+| `HEDGE_DELAY_MS` | `350` | Wait time in ms before launching secondary hedged request |
+| `HEDGE_BUDGET_RATIO` | `0.10` | Token-bucket hedge budget refill ratio per call |
+| `CASCADE_ENABLED` | `true` | Escalate unrepairable `response_format` or refusal results to `smart` tier |
 | `REQUEST_TIMEOUT_MS` | `60000` | Upstream HTTP request timeout in ms |
 | `STREAM_TIMEOUT_MS` | `60000` | Mid-stream idle/stall watchdog timeout in ms |
-| `CACHE_ENABLED` / `SEMANTIC_CACHE_ENABLED` | `false` / `true` | Enable Tier 1 Exact LRU and Tier 2 SimHash + LSH cache |
-| `SEMANTIC_CACHE_THRESHOLD` | `0.80` | Minimum Jaccard similarity for Tier 2 semantic hits |
+| `CACHE_ENABLED` / `SEMANTIC_CACHE_ENABLED` | `false` / `true` | Toggle Tier-1 Exact LRU and Tier-2 SimHash + LSH semantic cache |
+| `CACHE_TTL_SECONDS` / `CACHE_MAX_ENTRIES` | `300` / `1000` | Cache entry TTL and O(1) LRU capacity |
+| `SEMANTIC_CACHE_THRESHOLD` | `0.80` | Minimum Jaccard similarity for Tier-2 semantic cache hits |
 | `GUARDRAILS_ENABLED` / `GUARDRAILS_ACTION` | `false` / `redact` | Enable secret/PII scanning (`redact` or `block`) |
 | `GUARDRAILS_INJECTION_CHECK` | `false` | Enable heuristic prompt-injection detection |
-| `FLIGHT_RECORDER_CAPACITY` | `1000` | Circular ring buffer capacity (`1` to `100000`) |
-| `ALLOWED_ORIGINS` | `""` | Comma-separated CORS & MCP trusted origin allowlist |
+| `FLIGHT_RECORDER_CAPACITY` | `1000` | Circular trace ring buffer capacity (`1`–`100000`) |
+| `ALLOWED_ORIGINS` | `""` | Comma-separated CORS and MCP Origin allowlist |
 | `RATE_LIMIT_RPM` | `0` | Per-IP sliding-window RPM limit (`0` = disabled) |
 
----
+</details>
 
-## Client SDK Integration
+<details>
+<summary>Extended HTTP Endpoints &amp; Request/Response Headers</summary>
 
-### OpenAI Node.js SDK
-```typescript
-import OpenAI from 'openai';
+| Endpoint | Method | Purpose |
+| :--- | :--- | :--- |
+| `/v1/chat/completions` | `POST` | OpenAI-compatible completions, SSE, `tools`, `response_format`, routing & hedging |
+| `/v1/embeddings` | `POST` | OpenAI/Gemini/local 1536-dim embeddings with `X-Cache` vector caching |
+| `/v1/models` &amp; `/v1/models/:model` | `GET` | Unified model, virtual alias, and live adaptive bandit catalog |
+| `/v1/keys` &amp; `/v1/keys/:id` | `GET` / `POST` / `DELETE` | Virtual key creation, masked inspection, and revocation (`admin` role) |
+| `/v1/mcp` &amp; `/mcp` | `GET` / `POST` / `DELETE` | MCP `2025-11-25` Streamable HTTP &amp; session management |
+| `/.well-known/agent.json` &amp; `/a2a` | `GET` / `POST` | A2A Agent Card discovery and JSON-RPC 2.0 task execution |
+| `/v1/traces`, `/v1/traces/stats` | `GET` | Flight trace search (`model`, `status`, `errorsOnly`) &amp; latency percentiles |
+| `/v1/traces/:id/replay` &amp; `/v1/traces/export` | `POST` / `GET` | Live trace replay diffing and OpenTelemetry `gen_ai.*` JSON export |
+| `/v1/metrics`, `/v1/cache/clear` | `GET` / `POST` | Gateway telemetry, bandit posteriors, circuit states, and cache flush |
+| `/dashboard`, `/health`, `/health/detailed` | `GET` | Embedded live dashboard and health probes |
 
-const client = new OpenAI({
-  apiKey: process.env.ONE_API_KEY || 'dummy-key',
-  baseURL: 'http://localhost:3000/v1'
-});
+**Per-Request Headers:** `X-Routing-Strategy` (`balanced` | `fastest` | `cheapest` | `reliable`), `X-Adaptive-Routing`, `X-Hedge-Enabled`, `X-Allow-Semantic-Cache`, `X-Cache-Bypass`.
 
-const response = await client.chat.completions.create({
-  model: 'auto',
-  messages: [{ role: 'user', content: 'Design a rate limiter in TypeScript.' }],
-  stream: true
-});
+**Telemetry Headers:** `X-Served-By-Model`, `X-Token-Cost-USD`, `X-Routing-Tier`, `X-Complexity-Score`, `X-Cache`, `X-Cache-Type`, `X-Cache-Similarity`, `X-Hedged`, `X-Hedge-Winner`, `X-Cascade-Applied`, `X-Fallback-Applied`, `X-Budget-Remaining-USD`, `X-Budget-Warning`, `X-Guardrails-Violated`, `traceparent`, `X-Trace-Id`.
 
-for await (const chunk of response) {
-  process.stdout.write(chunk.choices[0]?.delta?.content || '');
-}
-```
-
-### Python SDK
-```python
-from openai import OpenAI
-
-client = OpenAI(
-    api_key="your-one-api-or-virtual-key",
-    base_url="http://localhost:3000/v1"
-)
-
-response = client.chat.completions.create(
-    model="auto",
-    messages=[{"role": "user", "content": "Hello from Python!"}]
-)
-print(response.choices[0].message.content)
-```
-
----
-
-## Development & Testing
-
-```bash
-# Run the complete test suite (156 passing tests, 0 failures)
-npm test
-
-# Run the 9-part empirical benchmark suite
-npm run benchmark
-
-# Run system diagnostics
-npm run doctor
-
-# Start interactive terminal chat REPL
-npm run chat
-```
+</details>
 
 ---
 
 ## License
 
-GNU General Public License v3.0 (`GPL-3.0-or-later`). See [LICENSE](LICENSE) for details.
+GNU General Public License v3.0 (`GPL-3.0-or-later`). See [LICENSE](https://github.com/shenald-dev/one-api/blob/master/LICENSE).

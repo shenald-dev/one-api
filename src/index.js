@@ -10,6 +10,7 @@ const compression = require('compression');
 require('dotenv').config({ quiet: true });
 
 const config = require('./config');
+const pkg = require('../package.json');
 const authMiddleware = require('./middleware/auth');
 const metrics = require('./middleware/metrics');
 const { flightRecorder } = require('./engine/flight-recorder');
@@ -124,7 +125,7 @@ app.get('/', (req, res) => {
   }
   res.status(200).json({
     gateway: 'one-api',
-    version: '4.0.0',
+    version: pkg.version,
     status: 'online',
     dashboard: '/dashboard',
     endpoints: {
@@ -283,7 +284,7 @@ function runCli(customArgs) {
     const PORT = process.env.PORT || 3000;
     const server = app.listen(PORT, () => {
       console.log('\n' + '='.repeat(60));
-      console.log(`one-api Gateway v4.0.0 listening on port ${PORT}`);
+      console.log(`one-api Gateway v${pkg.version} listening on port ${PORT}`);
       console.log('Endpoints:');
       console.log(`   - Dashboard:      http://localhost:${PORT}/dashboard`);
       console.log(`   - Chat API:       POST http://localhost:${PORT}/v1/chat/completions`);

@@ -1,6 +1,7 @@
 // Deterministic Incident Flight Recorder & W3C Distributed Tracing Engine
 const crypto = require('crypto');
 const guardrails = require('./guardrails');
+const pkg = require('../../package.json');
 
 const MAX_SNAPSHOT_MESSAGES = 50;
 const MAX_SNAPSHOT_CONTENT_CHARS = 4000;
@@ -333,12 +334,12 @@ class FlightRecorder {
           resource: {
             attributes: [
               { key: 'service.name', value: { stringValue: 'one-api' } },
-              { key: 'service.version', value: { stringValue: '4.0.0' } }
+              { key: 'service.version', value: { stringValue: pkg.version } }
             ]
           },
           scopeSpans: [
             {
-              scope: { name: 'one-api.flight-recorder', version: '4.0.0' },
+              scope: { name: 'one-api.flight-recorder', version: pkg.version },
               spans
             }
           ]

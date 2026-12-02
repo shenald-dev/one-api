@@ -8,6 +8,7 @@ const { calculateCost } = require('../engine/cost');
 const guardrails = require('../engine/guardrails');
 const ResponseCache = require('../engine/cache');
 const { enforceStructuredOutput } = require('../engine/structured');
+const pkg = require('../../package.json');
 
 const VALID_STRATEGIES = new Set(['balanced', 'fastest', 'cheapest', 'reliable']);
 
@@ -71,7 +72,7 @@ async function runChat(initialModel = 'smart') {
   };
 
   console.log('\n' + '='.repeat(68));
-  console.log('💬 one-api Interactive Multi-Model Terminal REPL (v4.0.0)');
+  console.log(`💬 one-api Interactive Multi-Model Terminal REPL (v${pkg.version})`);
   console.log(`Active Model: [${currentModel}] (Resolved: ${aliasRegistry.resolve(currentModel)})`);
   console.log('Commands:');
   console.log('  /auto [strategy] - Switch to adaptive routing (balanced|fastest|cheapest|reliable)');

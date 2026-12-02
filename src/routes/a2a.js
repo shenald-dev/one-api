@@ -7,6 +7,7 @@ const { calculateCost } = require('../engine/cost');
 const { flightRecorder } = require('../engine/flight-recorder');
 const { initSSE, sendSSEChunk } = require('../engine/sse');
 const { TOOLS } = require('../mcp/server');
+const pkg = require('../../package.json');
 
 const MAX_A2A_TASKS = 1000;
 const TERMINAL_STATES = new Set(['completed', 'failed', 'canceled']);
@@ -116,7 +117,7 @@ function handleAgentCard(req, res) {
   return res.status(200).json({
     name: 'one-api',
     description: 'Universal Edge LLM Gateway & Distributed Agent Runtime supporting A2A, MCP 2025-11-25, adaptive routing, guardrails, and deterministic tracing.',
-    version: '4.0.0',
+    version: pkg.version,
     url: `${baseUrl}/a2a`,
     protocolVersion: '0.2.5',
     capabilities: {

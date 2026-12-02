@@ -1,3 +1,8 @@
+## [4.0.1] - 2026-12-03
+### Documentation & Release Polish
+* **README Redesign:** Overhauled `README.md` for crisp rendering on both GitHub and npmjs.com, switching to the remote `raw.githubusercontent.com` logo URL (`width="140"`), uniform `flat-square` badges without dead links, a clean ASCII architecture diagram, collapsible deep configuration/endpoint sections, and tight SDK/MCP/A2A quick-start snippets.
+* **Dynamic Runtime Versioning:** Wired `package.json` version dynamically into A2A Agent Card (`src/routes/a2a.js`), gateway status (`src/index.js`), OTel `gen_ai.*` resource attributes (`src/engine/flight-recorder.js`), and the interactive CLI banner (`src/cli/chat.js`).
+
 ## [4.0.0] - 2026-12-03
 ### Major Evolution: Adaptive Bandit Routing, TTFT Hedging, SimHash+LSH Cache, Scoped Virtual Keys, Structured Output Cascade, MCP 2025-11-25 & A2A
 
