@@ -3,6 +3,7 @@ const assert = require('node:assert');
 const request = require('supertest');
 const { app } = require('../src/index.js');
 const { mcpServer, TOOLS, RESOURCES, PROMPTS } = require('../src/mcp/server.js');
+const pkg = require('../package.json');
 
 test('MCP: initialize method returns protocol capabilities and server info', async () => {
   const initMsg = {
@@ -21,7 +22,7 @@ test('MCP: initialize method returns protocol capabilities and server info', asy
   assert.strictEqual(response.id, 1);
   assert.strictEqual(response.result.protocolVersion, '2024-11-05');
   assert.strictEqual(response.result.serverInfo.name, 'one-api-mcp');
-  assert.strictEqual(response.result.serverInfo.version, '3.0.0');
+  assert.strictEqual(response.result.serverInfo.version, pkg.version);
   assert.ok(response.result.capabilities.tools);
   assert.ok(response.result.capabilities.resources);
   assert.ok(response.result.capabilities.prompts);

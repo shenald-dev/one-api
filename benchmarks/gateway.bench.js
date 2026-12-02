@@ -1,10 +1,13 @@
-// Comprehensive Gateway Performance Benchmark Suite for one-api v3.0.0
+// Comprehensive Gateway Performance Benchmark Suite for one-api v4.0.0
 const { performance } = require('perf_hooks');
 const ResponseCache = require('../src/engine/cache');
 const guardrails = require('../src/engine/guardrails');
 const { FlightRecorder } = require('../src/engine/flight-recorder');
 const { mcpServer } = require('../src/mcp/server');
 const { calculateCost } = require('../src/engine/cost');
+const { AdaptiveRouter } = require('../src/engine/adaptive-router');
+const { repairJson, validateJsonSchema } = require('../src/engine/structured');
+const pkg = require('../package.json');
 
 function percentile(arr, p) {
   if (arr.length === 0) return 0;
@@ -15,7 +18,7 @@ function percentile(arr, p) {
 
 async function runBenchmarkSuite() {
   console.log('\n' + '='.repeat(68));
-  console.log('⚡ one-api v3.0.0 Flagship Gateway Empirical Benchmark Suite');
+  console.log(`⚡ one-api v${pkg.version} Flagship Gateway Empirical Benchmark Suite`);
   console.log('='.repeat(68) + '\n');
 
   const initialMemory = process.memoryUsage();
@@ -156,6 +159,149 @@ async function runBenchmarkSuite() {
   console.log(`  - Final RSS:     ${(finalMemory.rss / 1024 / 1024).toFixed(2)} MB | Heap Used: ${(finalMemory.heapUsed / 1024 / 1024).toFixed(2)} MB`);
   console.log(`  - Heap Delta:    ${heapDeltaMb >= 0 ? '+' : ''}${heapDeltaMb.toFixed(2)} MB across 51,000 operations`);
 
+  // 6. Tier 2 SimHash + 4-Band LSH Scaling vs Linear Scan Baseline (N = 2,000 entries)
+  console.log('\n[Benchmark 6] Tier 2 SimHash + 4-Band LSH Semantic Cache Scaling (N=2,000):');
+  const scaleN = 2000;
+  const lshCache = new ResponseCache({ maxEntries: 2500, semanticEnabled: true, semanticThreshold: 0.78 });
+  const topics = [
+    'kubernetes', 'postgresql', 'graphql', 'websockets', 'raft', 'tls',
+    'typescript', 'rust', 'docker', 'redis', 'kafka', 'prometheus',
+    'oauth2', 'grpc', 'webassembly', 'elasticsearch'
+  ];
+  const verbs = ['optimize', 'configure', 'debug', 'benchmark', 'migrate', 'secure', 'monitor', 'scale'];
+  for (let i = 0; i < scaleN - 1; i++) {
+    const t = topics[i % topics.length];
+    const v = verbs[(i >> 4) % verbs.length];
+    const prompt = `How do I ${v} ${t} cluster node shard #${i} in region zone-${(i * 7) % 97} with token ${(i * 131) % 9973}?`;
+    const k = lshCache.generateKey('gpt-4o', [{ role: 'user', content: prompt }]);
+    lshCache.set(k, sampleResponse, 60000, prompt, 'gpt-4o');
+  }
+  const targetScalePrompt = 'Explain the difference between TCP and UDP networking protocols in modern systems.';
+  const queryScalePrompt = 'Please explain the difference between TCP and UDP networking protocols in modern systems';
+  const targetScaleKey = lshCache.generateKey('gpt-4o', [{ role: 'user', content: targetScalePrompt }]);
+  lshCache.set(targetScaleKey, sampleResponse, 60000, targetScalePrompt, 'gpt-4o');
+
+  const lshRuns = 1000;
+  const lshTimes = [];
+  for (let i = 0; i < lshRuns; i++) {
+    const t0 = performance.now();
+    lshCache.getWithMeta(`miss_lsh_${i}`, queryScalePrompt, { model: 'gpt-4o', temperature: 0 });
+    lshTimes.push(performance.now() - t0);
+  }
+  const lshAvg = lshTimes.reduce((a, b) => a + b, 0) / lshTimes.length;
+  const lshThroughput = 1000 / lshAvg;
+
+  // Linear O(N) baseline across the exact same N=2,000 stored shingle sets
+  const linearRuns = 60;
+  const linearTimes = [];
+  for (let i = 0; i < linearRuns; i++) {
+    const t0 = performance.now();
+    const qShingles = ResponseCache.extractShingles(queryScalePrompt);
+    let best = 0;
+    for (const entry of lshCache.map.values()) {
+      if (!entry.shingles || entry.model !== 'gpt-4o') continue;
+      const sim = ResponseCache.calculateJaccardSimilarity(qShingles, entry.shingles);
+      if (sim >= 0.78 && sim > best) best = sim;
+    }
+    linearTimes.push(performance.now() - t0);
+  }
+  const linearAvg = linearTimes.reduce((a, b) => a + b, 0) / linearTimes.length;
+  const linearThroughput = 1000 / linearAvg;
+  const lshSpeedup = linearAvg / Math.max(1e-6, lshAvg);
+
+  console.log(`  - SimHash + 4-Band LSH (N=${scaleN}):`);
+  console.log(`    p50: ${(percentile(lshTimes, 50) * 1000).toFixed(2)}µs | p95: ${(percentile(lshTimes, 95) * 1000).toFixed(2)}µs | p99: ${(percentile(lshTimes, 99) * 1000).toFixed(2)}µs`);
+  console.log(`    Throughput: ${lshThroughput.toFixed(0)} ops/sec`);
+  console.log(`  - Linear O(N) Scan Baseline (N=${scaleN}):`);
+  console.log(`    p50: ${(percentile(linearTimes, 50) * 1000).toFixed(2)}µs | p95: ${(percentile(linearTimes, 95) * 1000).toFixed(2)}µs | p99: ${(percentile(linearTimes, 99) * 1000).toFixed(2)}µs`);
+  console.log(`    Throughput: ${linearThroughput.toFixed(1)} ops/sec | LSH Speedup: ${lshSpeedup.toFixed(1)}x`);
+
+  // 7. Adaptive Bandit Router (scoreComplexity + selectCandidate + recordOutcome)
+  console.log('\n[Benchmark 7] Adaptive Bandit Router (Complexity + Thompson Sampling + Update):');
+  const router = new AdaptiveRouter();
+  const banditCandidates = ['gpt-4.1-mini', 'claude-sonnet-4', 'gemini-2.5-flash', 'o3'];
+  const banditPrompts = [
+    [{ role: 'user', content: 'Hi, what is the capital of France?' }],
+    [
+      { role: 'system', content: 'You are a principal distributed systems engineer.' },
+      { role: 'user', content: 'Analyze race condition and deadlock invariants step-by-step:\n```js\nawait Promise.all(tasks);\n```' }
+    ]
+  ];
+  const routerRuns = 5000;
+  const routerTimes = [];
+  for (let i = 0; i < routerRuns; i++) {
+    const msgs = banditPrompts[i % banditPrompts.length];
+    const t0 = performance.now();
+    const complexity = router.scoreComplexity(msgs);
+    const picked = router.selectCandidate(banditCandidates, { strategy: 'balanced', complexity });
+    router.recordOutcome(picked.model, { success: true, latencyMs: 120 + (i % 50), costUsd: 0.0005 });
+    routerTimes.push(performance.now() - t0);
+  }
+  const routerAvg = routerTimes.reduce((a, b) => a + b, 0) / routerTimes.length;
+  const routerThroughput = 1000 / routerAvg;
+  console.log(`  - Full Bandit Cycle p50: ${(percentile(routerTimes, 50) * 1000).toFixed(2)}µs | p95: ${(percentile(routerTimes, 95) * 1000).toFixed(2)}µs | p99: ${(percentile(routerTimes, 99) * 1000).toFixed(2)}µs`);
+  console.log(`  - Throughput: ${routerThroughput.toFixed(0)} ops/sec`);
+
+  // 8. Pure-JS Structured Output Repair & JSON Schema Validation
+  console.log('\n[Benchmark 8] Pure-JS Structured Output (repairJson + validateJsonSchema):');
+  const malformedSample = 'Here is the result:\n```json\n{\n  "status": "ok",\n  "confidence": 0.98,\n  "verified": True,\n  "tags": ["edge", "gateway",],\n}\n```';
+  const benchmarkSchema = {
+    type: 'object',
+    required: ['status', 'confidence', 'verified', 'tags'],
+    additionalProperties: false,
+    properties: {
+      status: { type: 'string', enum: ['ok', 'error'] },
+      confidence: { type: 'number', minimum: 0, maximum: 1 },
+      verified: { type: 'boolean' },
+      tags: { type: 'array', minItems: 1, items: { type: 'string' } }
+    }
+  };
+  const structRuns = 5000;
+  const structTimes = [];
+  for (let i = 0; i < structRuns; i++) {
+    const t0 = performance.now();
+    const repaired = repairJson(malformedSample);
+    validateJsonSchema(repaired.parsed, benchmarkSchema);
+    structTimes.push(performance.now() - t0);
+  }
+  const structAvg = structTimes.reduce((a, b) => a + b, 0) / structTimes.length;
+  const structThroughput = 1000 / structAvg;
+  console.log(`  - Repair + Validate p50: ${(percentile(structTimes, 50) * 1000).toFixed(2)}µs | p95: ${(percentile(structTimes, 95) * 1000).toFixed(2)}µs | p99: ${(percentile(structTimes, 99) * 1000).toFixed(2)}µs`);
+  console.log(`  - Throughput: ${structThroughput.toFixed(0)} ops/sec`);
+
+  // 9. OTel gen_ai.* Trace Export Throughput
+  console.log('\n[Benchmark 9] OpenTelemetry gen_ai.* Trace Export Throughput:');
+  const otelBatchSize = 500;
+  const otelRecorder = new FlightRecorder({ capacity: otelBatchSize });
+  for (let i = 0; i < otelBatchSize; i++) {
+    otelRecorder.record({
+      trace_id: `0123456789abcdef0123456789ab${String(i).padStart(4, '0')}`,
+      span_id: `0123456789ab${String(i).padStart(4, '0')}`,
+      model: 'auto',
+      resolved_model: 'gpt-4.1-mini',
+      provider: 'openai',
+      operation: 'chat',
+      status: 200,
+      cached: i % 3 === 0,
+      cache_type: i % 3 === 0 ? 'SEMANTIC' : 'NONE',
+      hedged: i % 10 === 0,
+      spans: { total_ms: 42 + (i % 20) },
+      tokens: { prompt_tokens: 120, completion_tokens: 45, cache_read_tokens: 20, cost_usd: 0.00012 }
+    });
+  }
+  const otelRuns = 300;
+  const otelTimes = [];
+  for (let i = 0; i < otelRuns; i++) {
+    const t0 = performance.now();
+    otelRecorder.exportOpenTelemetry(otelBatchSize);
+    otelTimes.push(performance.now() - t0);
+  }
+  const otelAvg = otelTimes.reduce((a, b) => a + b, 0) / otelTimes.length;
+  const otelBatchesPerSec = 1000 / otelAvg;
+  const otelSpansPerSec = otelBatchesPerSec * otelBatchSize;
+  console.log(`  - Export ${otelBatchSize} OTel spans p50: ${percentile(otelTimes, 50).toFixed(3)}ms | p99: ${percentile(otelTimes, 99).toFixed(3)}ms`);
+  console.log(`  - Throughput: ${otelSpansPerSec.toFixed(0)} spans/sec (${otelBatchesPerSec.toFixed(1)} batches/sec)`);
+
   console.log('\n' + '='.repeat(68));
   console.log('🏆 All Gateway Benchmarks Completed Successfully with Sub-Millisecond P99s!\n');
 
@@ -166,7 +312,16 @@ async function runBenchmarkSuite() {
     semThroughput,
     guardrailThroughput: gThroughput,
     flightRecorderOverheadUs: frAvg * 1000,
-    mcpThroughput
+    mcpThroughput,
+    lshScaleAvgMs: lshAvg,
+    lshScaleThroughput: lshThroughput,
+    linearBaselineAvgMs: linearAvg,
+    lshSpeedup,
+    adaptiveRouterAvgMs: routerAvg,
+    adaptiveRouterThroughput: routerThroughput,
+    structuredAvgMs: structAvg,
+    structuredThroughput: structThroughput,
+    otelExportSpansPerSec: otelSpansPerSec
   };
 }
 

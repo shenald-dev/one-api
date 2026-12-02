@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { execFileSync } = require('child_process');
 const path = require('path');
+const pkg = require('../package.json');
 
 const CLI_PATH = path.resolve(__dirname, '../bin/cli.js');
 
@@ -15,7 +16,7 @@ test('CLI Binary: bin/cli.js --help prints usage instructions', () => {
 
 test('CLI Binary: bin/cli.js -v prints correct version', () => {
   const output = execFileSync(process.execPath, [CLI_PATH, '-v'], { encoding: 'utf-8' });
-  assert.ok(output.includes('one-api v3.0.0'));
+  assert.ok(output.includes(`one-api v${pkg.version}`));
 });
 
 test('CLI Binary: bin/cli.js doctor executes diagnostic runner and succeeds', () => {
