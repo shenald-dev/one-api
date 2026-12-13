@@ -10,7 +10,7 @@
     <a href="https://www.npmjs.com/package/@shenald/one-api"><img src="https://img.shields.io/npm/dt/@shenald/one-api?style=flat-square&color=0ea5e9&logo=npm" alt="NPM Downloads" /></a>
     <a href="https://nodejs.org"><img src="https://img.shields.io/badge/Node.js-18%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node 18+" /></a>
     <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-2025--11--25-6d28d9?style=flat-square" alt="MCP 2025-11-25" /></a>
-    <a href="https://google.github.io/A2A/"><img src="https://img.shields.io/badge/A2A-0.2.5-f97316?style=flat-square" alt="A2A 0.2.5" /></a>
+    <a href="https://a2a-protocol.org/"><img src="https://img.shields.io/badge/A2A-0.2.5-f97316?style=flat-square" alt="A2A 0.2.5" /></a>
     <a href="#benchmarks"><img src="https://img.shields.io/badge/Tests-156%20Passing-16a34a?style=flat-square" alt="156 Tests Passing" /></a>
     <a href="https://github.com/shenald-dev/one-api/blob/master/LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-2563eb?style=flat-square" alt="License GPLv3" /></a>
   </p>
@@ -20,7 +20,7 @@
     <a href="#features">Features</a> ·
     <a href="#architecture">Architecture</a> ·
     <a href="#benchmarks">Benchmarks</a> ·
-    <a href="#protocols">Protocols</a> ·
+    <a href="#protocols--cli">Protocols</a> ·
     <a href="#configuration">Configuration</a>
   </p>
 </div>

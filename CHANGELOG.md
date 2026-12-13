@@ -1,3 +1,6 @@
+## [Unreleased]
+* Fixed the broken A2A badge link (`https://google.github.io/A2A/` -> `https://a2a-protocol.org/`) and the `#protocols--cli` navigation anchor in `README.md`.
+
 ## [4.0.1] - 2026-12-03
 ### Documentation & Release Polish
 * **README Redesign:** Overhauled `README.md` for crisp rendering on both GitHub and npmjs.com, switching to the remote `raw.githubusercontent.com` logo URL (`width="140"`), uniform `flat-square` badges without dead links, a clean ASCII architecture diagram, collapsible deep configuration/endpoint sections, and tight SDK/MCP/A2A quick-start snippets.
